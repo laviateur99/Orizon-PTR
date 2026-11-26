@@ -1287,6 +1287,17 @@ export function SchedulerPage() {
                 ops.event.type === "Simulateur"
                   ? Number(ops.ftdHours || ops.groundTimeHours)
                   : undefined,
+              ...(ops.event.type === "Simulateur"
+                ? {
+                    dayHours: 0,
+                    nightHours: 0,
+                    instrumentAircraftHours: 0,
+                    crossCountryDayHours: 0,
+                    crossCountryNightHours: 0,
+                    routeFrom: "",
+                    routeTo: "",
+                  }
+                : {}),
             }
           : {
               hobbsEnd: Number(ops.hobbsEnd),

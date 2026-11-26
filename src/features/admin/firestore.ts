@@ -269,7 +269,8 @@ async function normalizeCompletedDemoFlightHours() {
     const batch=writeBatch(db);
     simulators.slice(start,start+BATCH_LIMIT).forEach(item=>{
       const data=item.data(),assignment=simulatorAssignmentForLesson(String(data.lessonPlanId||""),String(data.lessonComponentId||""),String(data.title||""));
-      if(assignment)batch.set(item.ref,{type:"Simulateur",reservationType:"Simulator",resourceId:assignment.resourceId,primaryResourceId:assignment.resourceId,roomId:assignment.resourceId,aircraftId:"",simulatorTcId:assignment.tcId,updatedAt:serverTimestamp()},{merge:true});
+      const simulatorHours=Number(data.ftdHours||data.groundTimeHours)||Math.max(0,(Number(data.endMinutes||0)-Number(data.startMinutes||0))/60);
+      if(assignment)batch.set(item.ref,{type:"Simulateur",reservationType:"Simulator",resourceId:assignment.resourceId,primaryResourceId:assignment.resourceId,roomId:assignment.resourceId,aircraftId:"",simulatorTcId:assignment.tcId,groundTimeHours:simulatorHours,ftdHours:simulatorHours,dayHours:0,nightHours:0,instrumentAircraftHours:0,crossCountryDayHours:0,crossCountryNightHours:0,routeFrom:"",routeTo:"",updatedAt:serverTimestamp()},{merge:true});
     });
     await batch.commit();
   }

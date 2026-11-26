@@ -186,9 +186,10 @@ export function PTRPrintPage({studentId}:{studentId:string}){
     const simulatorType=simulatorTypeForTcId(simulatorId)||simulatorAssignment?.typeLabel||"";
     const elapsed=values?.hobbsStart!==null&&values?.hobbsStart!==undefined&&values?.hobbsEnd!==null&&values?.hobbsEnd!==undefined?Math.max(0,values.hobbsEnd-values.hobbsStart):item.hobbsStart!==undefined&&item.hobbsEnd!==undefined?Math.max(0,item.hobbsEnd-item.hobbsStart):(item.airtimeMinutes||0)/60;
     const sim=item.type==="Simulateur"?(values?.groundTimeHours??item.groundTimeHours??duration(item.startTime,item.endTime)):undefined;
-    const role=item.flightCrewRole||(item.type==="Solo"?"PIC":"Double"),day=values?values.dayHours:item.dayHours??(item.nightHours===undefined?elapsed:0),night=values?values.nightHours:item.nightHours??0;
-    const instrument=values?values.instrumentAircraftHours:item.instrumentAircraftHours,ftd=values?values.ftdHours:item.ftdHours??sim;
-    const xcDay=values?values.crossCountryDayHours:item.crossCountryDayHours,xcNight=values?values.crossCountryNightHours:item.crossCountryNightHours;
+    const isSimulator=item.type==="Simulateur";
+    const role=item.flightCrewRole||(item.type==="Solo"?"PIC":"Double"),day=isSimulator?0:values?values.dayHours:item.dayHours??(item.nightHours===undefined?elapsed:0),night=isSimulator?0:values?values.nightHours:item.nightHours??0;
+    const instrument=isSimulator?0:values?values.instrumentAircraftHours:item.instrumentAircraftHours,ftd=isSimulator?(values?.ftdHours||values?.groundTimeHours||item.ftdHours||sim):0;
+    const xcDay=isSimulator?0:values?values.crossCountryDayHours:item.crossCountryDayHours,xcNight=isSimulator?0:values?values.crossCountryNightHours:item.crossCountryNightHours;
     const pic=role==="PIC"?fullName(student):(instructor?.name||"");
     return <tr className={className} key={key}><td>{item.date}</td><td>{item.type==="Simulateur"?simulatorType:plane?.type||""}</td><td>{item.type==="Simulateur"?simulatorId:plane?.registration||""}</td><td>{pic}</td><td>{role==="Double"?hours(day):""}</td><td>{role==="PIC"?hours(day):""}</td><td>{role==="Double"?hours(night):""}</td><td>{role==="PIC"?hours(night):""}</td><td>{hours(instrument)}</td><td>{hours(ftd)}</td><td>{role==="Double"?hours(xcDay):""}</td><td>{role==="PIC"?hours(xcDay):""}</td><td>{role==="Double"?hours(xcNight):""}</td><td>{role==="PIC"?hours(xcNight):""}</td><td>{item.routeFrom||""}</td><td>{item.routeTo||""}</td></tr>;
   };
