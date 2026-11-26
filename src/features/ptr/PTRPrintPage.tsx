@@ -181,7 +181,7 @@ export function PTRPrintPage({studentId}:{studentId:string}){
   },[documents]);
   const flightTableRow=(item:ReservationOption,values:PTRTimeSnapshot|undefined,key:string,className?:string)=>{
     const plane=aircraft.find(value=>value.id===item.aircraftId),instructor=instructors.find(value=>value.id===item.instructorId);
-    const simulatorAssignment=item.type==="Simulateur"?simulatorAssignmentForLesson(item.lessonPlanId,item.lessonComponentId):undefined;
+    const simulatorAssignment=item.type==="Simulateur"?simulatorAssignmentForLesson(item.lessonPlanId,item.lessonComponentId,item.title):undefined;
     const simulatorId=item.simulatorTcId||simulatorAssignment?.tcId||"";
     const simulatorType=simulatorTypeForTcId(simulatorId)||simulatorAssignment?.typeLabel||"";
     const elapsed=values?.hobbsStart!==null&&values?.hobbsStart!==undefined&&values?.hobbsEnd!==null&&values?.hobbsEnd!==undefined?Math.max(0,values.hobbsEnd-values.hobbsStart):item.hobbsStart!==undefined&&item.hobbsEnd!==undefined?Math.max(0,item.hobbsEnd-item.hobbsStart):(item.airtimeMinutes||0)/60;

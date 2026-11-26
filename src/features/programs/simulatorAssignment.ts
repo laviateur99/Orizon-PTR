@@ -9,13 +9,14 @@ export function simulatorAssignmentForPhase(phase:number):SimulatorAssignment|un
   return undefined;
 }
 
-export function simulatorAssignmentForLesson(lessonPlanId?:string,lessonComponentId?:string):SimulatorAssignment|undefined{
-  const phaseMatch=lessonPlanId?.match(/(?:^|-)P(\d+)(?:-|$)/i);
-  if(phaseMatch)return simulatorAssignmentForPhase(Number(phaseMatch[1]));
-  const lessonMatch=lessonPlanId?.match(/-(\d+)$/)||lessonComponentId?.match(/^(\d+)(?:-|::)/);
+export function simulatorAssignmentForLesson(lessonPlanId?:string,lessonComponentId?:string,title?:string):SimulatorAssignment|undefined{
+  const lessonMatch=lessonPlanId?.match(/-L?(\d+)(?:-|$)/i)||lessonComponentId?.match(/(?:^|-)(\d+)(?:-|::)/)||title?.match(/Leçon\s+(\d+)/i);
   const lessonNumber=lessonMatch?Number(lessonMatch[1]):undefined;
+  if(lessonNumber!==undefined&&lessonNumber>=96&&lessonNumber<=102)return simulatorAssignmentForPhase(9);
   const lesson=lessonNumber===undefined?undefined:ATPA_PROGRAM.lessons.find(item=>item.number===lessonNumber);
-  return lesson?simulatorAssignmentForPhase(lesson.phase):undefined;
+  if(lesson)return simulatorAssignmentForPhase(lesson.phase);
+  const phaseMatch=lessonPlanId?.match(/(?:^|-)P(\d+)(?:-|$)/i);
+  return phaseMatch?simulatorAssignmentForPhase(Number(phaseMatch[1])):undefined;
 }
 
 export function simulatorTypeForTcId(tcId?:string){

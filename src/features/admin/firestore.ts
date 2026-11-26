@@ -201,12 +201,15 @@ async function normalizeCompletedDemoFlightHours() {
       await batch.commit();
     }
   }
-  const simulators=snapshot.docs.filter(item=>item.data().status==="Complété"&&item.data().type==="Simulateur");
+  const simulators=snapshot.docs.filter(item=>{
+    const data=item.data();
+    return data.status==="Complété"&&Boolean(simulatorAssignmentForLesson(String(data.lessonPlanId||""),String(data.lessonComponentId||""),String(data.title||"")));
+  });
   for(let start=0;start<simulators.length;start+=BATCH_LIMIT){
     const batch=writeBatch(db);
     simulators.slice(start,start+BATCH_LIMIT).forEach(item=>{
-      const data=item.data(),assignment=simulatorAssignmentForLesson(String(data.lessonPlanId||""),String(data.lessonComponentId||""));
-      if(assignment)batch.set(item.ref,{resourceId:assignment.resourceId,primaryResourceId:assignment.resourceId,roomId:assignment.resourceId,aircraftId:"",simulatorTcId:assignment.tcId,updatedAt:serverTimestamp()},{merge:true});
+      const data=item.data(),assignment=simulatorAssignmentForLesson(String(data.lessonPlanId||""),String(data.lessonComponentId||""),String(data.title||""));
+      if(assignment)batch.set(item.ref,{type:"Simulateur",reservationType:"Simulator",resourceId:assignment.resourceId,primaryResourceId:assignment.resourceId,roomId:assignment.resourceId,aircraftId:"",simulatorTcId:assignment.tcId,updatedAt:serverTimestamp()},{merge:true});
     });
     await batch.commit();
   }
