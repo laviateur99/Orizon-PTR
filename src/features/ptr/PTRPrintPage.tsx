@@ -64,7 +64,7 @@ const exerciseGroups=[
 ];
 const minutes=(value:string)=>{const match=value.match(/^(\d{1,2}):(\d{2})$/);return match?Number(match[1])*60+Number(match[2]):0;};
 const duration=(start:string,end:string)=>Math.max(0,Math.round((minutes(end)-minutes(start))/6)/10);
-const hours=(value:number|undefined)=>value===undefined?"":value.toFixed(1);
+const hours=(value:number|undefined)=>value===undefined||value<=0?"":value.toFixed(1);
 const fullName=(student:Student|null)=>student?`${student.firstName} ${student.lastName}`.trim():"";
 // Deux formats possibles pour une signature enregistrée : une image dessinée à la main (héritage,
 // data URI base64) ou, depuis le NIP électronique, une attestation textuelle horodatée — jamais
