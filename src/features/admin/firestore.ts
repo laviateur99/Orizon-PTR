@@ -112,11 +112,42 @@ const isoDateBetween = (position: number, total: number) => {
 const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
 async function normalizeCompletedDemoFlightHours() {
-  const snapshot = await getDocs(query(
+  let snapshot = await getDocs(query(
     collection(db, "reservations"),
     where("studentId", "==", DEMO_COMPLETE_STUDENT_ID),
     ...schoolScope(),
   ));
+  const demoReservations=snapshot.docs.filter(item=>/^demo-complete-\d{3}-\d+$/.test(item.id));
+  for(let start=0;start<demoReservations.length;start+=BATCH_LIMIT){
+    const batch=writeBatch(db);
+    demoReservations.slice(start,start+BATCH_LIMIT).forEach(item=>{
+      const match=item.id.match(/^demo-complete-(\d{3})-(\d+)$/);
+      if(!match)return;
+      const lesson=ATPA_PROGRAM.lessons.find(value=>value.number===Number(match[1]));
+      const component=lesson?.components[Number(match[2])];
+      if(!lesson||!component)return;
+      const modality=String(component.modality||"");
+      const isGround=/sol|théorie/i.test(modality);
+      const isSimulator=/simulateur|dev|ftd/i.test(modality)||Number(component.hours.dev||0)>0;
+      const isSolo=/solo/i.test(modality);
+      const assignment=isSimulator?simulatorAssignmentForLesson(`P${lesson.phase}-L${lesson.number}`,String(component.number||""),`Leçon ${lesson.number}`):undefined;
+      const instructorId=String(item.data().instructorId||"");
+      batch.set(item.ref,{
+        type:isGround?"Sol":isSimulator?"Simulateur":isSolo?"Solo":"Double commande",
+        reservationType:isGround?"Ground":isSimulator?"Simulator":"Flight",
+        resourceId:isGround?instructorId:isSimulator?assignment?.resourceId:"C-FFMQ",
+        primaryResourceId:isGround?instructorId:isSimulator?assignment?.resourceId:"C-FFMQ",
+        roomId:isSimulator?assignment?.resourceId:"",
+        aircraftId:isGround||isSimulator?"":"C-FFMQ",
+        simulatorTcId:isSimulator?assignment?.tcId:"",
+        updatedAt:serverTimestamp(),
+      },{merge:true});
+    });
+    await batch.commit();
+  }
+  if(demoReservations.length){
+    snapshot=await getDocs(query(collection(db,"reservations"),where("studentId","==",DEMO_COMPLETE_STUDENT_ID),...schoolScope()));
+  }
   const flights = snapshot.docs.filter(item => {
     const data = item.data();
     return data.status === "Complété" && (data.type === "Double commande" || data.type === "Solo");
@@ -203,7 +234,8 @@ async function normalizeCompletedDemoFlightHours() {
   }
   const simulators=snapshot.docs.filter(item=>{
     const data=item.data();
-    return data.status==="Complété"&&Boolean(simulatorAssignmentForLesson(String(data.lessonPlanId||""),String(data.lessonComponentId||""),String(data.title||"")));
+    const actualSimulator=data.type==="Simulateur"||data.reservationType==="Simulator"||Number(data.ftdHours||0)>0;
+    return data.status==="Complété"&&actualSimulator&&Boolean(simulatorAssignmentForLesson(String(data.lessonPlanId||""),String(data.lessonComponentId||""),String(data.title||"")));
   });
   for(let start=0;start<simulators.length;start+=BATCH_LIMIT){
     const batch=writeBatch(db);
