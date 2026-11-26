@@ -49,13 +49,12 @@ export function DutyRestPanel({personId,role}:{personId:string;role:Role}){
   }).sort((a,b)=>a.start.getTime()-b.start.getTime()),[events,personId,role]);
   const today=useMemo(()=>{const value=new Date();value.setHours(23,59,59,999);return value;},[]);
   const flightTotal=(days:number)=>items.filter(item=>item.start>=daysAgo(days-1)&&item.start<=today).reduce((sum,item)=>sum+item.flightHours,0);
-  const rolling=useMemo(()=>items.reduce((peak,item,index)=>{
-    const from=item.end.getTime()-86_400_000;
-    const window=items.slice(0,index+1).filter(value=>value.end.getTime()>from&&value.start<=item.end);
-    const flight=window.reduce((sum,value)=>sum+value.flightHours,0);
-    return Math.max(peak,flight);
-  },0),[items]);
-  const maximumService=useMemo(()=>maxDutyPeriod(items),[items]);
+  const last24Hours=useMemo(()=>{
+    const from=new Date(today.getTime()-86_400_000);
+    return items.filter(item=>item.end>=from&&item.start<=today);
+  },[items,today]);
+  const rolling=useMemo(()=>last24Hours.reduce((sum,item)=>sum+item.flightHours,0),[last24Hours]);
+  const maximumService=useMemo(()=>maxDutyPeriod(last24Hours),[last24Hours]);
   const daily=useMemo(()=>{
     const groups=new Map<string,DutyItem[]>();items.forEach(item=>groups.set(item.event.date,[...(groups.get(item.event.date)||[]),item]));
     return Array.from(groups.entries()).map(([date,values])=>{
