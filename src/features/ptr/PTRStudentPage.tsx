@@ -19,6 +19,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { canAccessPtr } from "@/features/auth/ptrAccess";
 import { StudentAgreementPanel } from "@/features/students/StudentAgreementPanel";
 import { StudentProgramAgreementPanel } from "@/features/students/StudentProgramAgreementPanel";
+import { simulatorAssignmentForLesson, simulatorTypeForTcId } from "@/features/programs/simulatorAssignment";
 
 type ScoreKey = "pilotage" | "technical" | "situationalAwareness" | "flightManagement" | "safetyMargins";
 type LessonComponent = NonNullable<PTRLesson["components"]>[number];
@@ -655,7 +656,7 @@ export function PTRStudentPage({ studentId }: { studentId: string }) {
 	                        {(record.type==="Double commande"||record.type==="Solo")&&<><span>Avion <b>{airplane?.registration||record.aircraftId||"—"}</b></span><span>Type <b>{airplane?.type||"—"}</b></span></>}
 	                        {record.type==="Double commande"&&<span>Instructeur <b>{instructor?.name||record.instructorId||"—"}</b></span>}
 	                        {record.type==="Solo"&&<span>Élève <b>{student?`${student.firstName} ${student.lastName}`:"—"}</b></span>}
-	                        {record.type==="Simulateur"&&<><span>Instructeur <b>{instructor?.name||record.instructorId||"—"}</b></span><span>ID Transports Canada <b>{record.simulatorTcId||"Non inscrit"}</b></span></>}
+	                        {record.type==="Simulateur"&&(()=>{const assignment=simulatorAssignmentForLesson(selected?.id,record.lessonComponentId),tcId=record.simulatorTcId||assignment?.tcId;return <><span>Instructeur <b>{instructor?.name||record.instructorId||"—"}</b></span><span>Type DEV <b>{simulatorTypeForTcId(tcId)||assignment?.typeLabel||"Non inscrit"}</b></span><span>Identification <b>{tcId||"Non inscrite"}</b></span></>})()}
 	                      </div>
 	                      <div className="ptr-flight-metrics">
 	                        {record.type==="Sol"||record.type==="Simulateur"?<span>{record.type==="Simulateur"?"Temps simulateur":"Temps au sol"} <b>{decimalOperationalTime(record)!==undefined?`${decimalOperationalTime(record)} h`:"—"}</b></span>:<>

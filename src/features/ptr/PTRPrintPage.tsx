@@ -12,6 +12,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { canAccessPtr } from "@/features/auth/ptrAccess";
 import { ATPA_PROGRAM } from "@/features/programs/data";
 import { OFFICIAL_PROGRAMS } from "@/features/programs/modularPrograms";
+import { simulatorAssignmentForLesson, simulatorTypeForTcId } from "@/features/programs/simulatorAssignment";
 
 const BLUE="#315f8f";
 const exerciseColumns:Array<{number:number;label:string;patterns:RegExp[]}>= [
@@ -180,13 +181,16 @@ export function PTRPrintPage({studentId}:{studentId:string}){
   },[documents]);
   const flightTableRow=(item:ReservationOption,values:PTRTimeSnapshot|undefined,key:string,className?:string)=>{
     const plane=aircraft.find(value=>value.id===item.aircraftId),instructor=instructors.find(value=>value.id===item.instructorId);
+    const simulatorAssignment=item.type==="Simulateur"?simulatorAssignmentForLesson(item.lessonPlanId,item.lessonComponentId):undefined;
+    const simulatorId=item.simulatorTcId||simulatorAssignment?.tcId||"";
+    const simulatorType=simulatorTypeForTcId(simulatorId)||simulatorAssignment?.typeLabel||"";
     const elapsed=values?.hobbsStart!==null&&values?.hobbsStart!==undefined&&values?.hobbsEnd!==null&&values?.hobbsEnd!==undefined?Math.max(0,values.hobbsEnd-values.hobbsStart):item.hobbsStart!==undefined&&item.hobbsEnd!==undefined?Math.max(0,item.hobbsEnd-item.hobbsStart):(item.airtimeMinutes||0)/60;
     const sim=item.type==="Simulateur"?(values?.groundTimeHours??item.groundTimeHours??duration(item.startTime,item.endTime)):undefined;
     const role=item.flightCrewRole||(item.type==="Solo"?"PIC":"Double"),day=values?values.dayHours:item.dayHours??(item.nightHours===undefined?elapsed:0),night=values?values.nightHours:item.nightHours??0;
     const instrument=values?values.instrumentAircraftHours:item.instrumentAircraftHours,ftd=values?values.ftdHours:item.ftdHours??sim;
     const xcDay=values?values.crossCountryDayHours:item.crossCountryDayHours,xcNight=values?values.crossCountryNightHours:item.crossCountryNightHours;
     const pic=role==="PIC"?fullName(student):(instructor?.name||"");
-    return <tr className={className} key={key}><td>{item.date}</td><td>{plane?.type||item.simulatorTcId||""}</td><td>{plane?.registration||""}</td><td>{pic}</td><td>{role==="Double"?hours(day):""}</td><td>{role==="PIC"?hours(day):""}</td><td>{role==="Double"?hours(night):""}</td><td>{role==="PIC"?hours(night):""}</td><td>{hours(instrument)}</td><td>{hours(ftd)}</td><td>{role==="Double"?hours(xcDay):""}</td><td>{role==="PIC"?hours(xcDay):""}</td><td>{role==="Double"?hours(xcNight):""}</td><td>{role==="PIC"?hours(xcNight):""}</td><td>{item.routeFrom||""}</td><td>{item.routeTo||""}</td></tr>;
+    return <tr className={className} key={key}><td>{item.date}</td><td>{item.type==="Simulateur"?simulatorType:plane?.type||""}</td><td>{item.type==="Simulateur"?simulatorId:plane?.registration||""}</td><td>{pic}</td><td>{role==="Double"?hours(day):""}</td><td>{role==="PIC"?hours(day):""}</td><td>{role==="Double"?hours(night):""}</td><td>{role==="PIC"?hours(night):""}</td><td>{hours(instrument)}</td><td>{hours(ftd)}</td><td>{role==="Double"?hours(xcDay):""}</td><td>{role==="PIC"?hours(xcDay):""}</td><td>{role==="Double"?hours(xcNight):""}</td><td>{role==="PIC"?hours(xcNight):""}</td><td>{item.routeFrom||""}</td><td>{item.routeTo||""}</td></tr>;
   };
   useEffect(()=>{
     const done=()=>setPrinting(false);

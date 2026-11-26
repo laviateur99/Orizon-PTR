@@ -32,6 +32,7 @@ import type {
 } from "./types";
 import { DEFAULT_SCHEDULER_SETTINGS, type SchedulerSettings } from "./settings";
 import { ATPA_PROGRAM } from "@/features/programs/data";
+import { simulatorAssignmentForPhase } from "@/features/programs/simulatorAssignment";
 import { checkScheduleCompliance } from "@/features/duty/compliance";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { syncCompletedActivityTimeEntries } from "@/features/employees/firestore";
@@ -462,6 +463,7 @@ export function SchedulerPage() {
       title: `Leçon ${lesson.number} — ${lesson.title}`,
       pdfPath: component.pdfPath || component.manualPdfPath || "",
       componentId: `${lesson.number}-${index + 1}`,
+      simulatorAssignment: component.hours.dev>0?simulatorAssignmentForPhase(lesson.phase):undefined,
       type: componentActivityType(component.modality),
       cumulativeTargetHours:
         CUMULATIVE_SOLO_LESSONS.has(lesson.number) && component.hours.solo > 0
@@ -789,9 +791,10 @@ export function SchedulerPage() {
           item.id.includes(`-L${requestedLessonNumber}-`),
       );
     const student = students.find((item) => item.id === requestedStudent);
+    const simulatorAssignment=lesson?.simulatorAssignment;
     setDraftError("");
     setDraft({
-      resourceId: r.id,
+      resourceId: simulatorAssignment?.resourceId||r.id,
       date,
       type:
         lesson?.type ||
@@ -808,8 +811,8 @@ export function SchedulerPage() {
       aircraftId: r.kind === "aircraft" ? r.id : "",
       instructorId:
         params.get("instructor") || (r.kind === "instructor" ? r.id : ""),
-      roomId: r.kind === "room" || r.kind === "simulator" ? r.id : "",
-      simulatorTcId: "",
+      roomId: simulatorAssignment?.resourceId||(r.kind === "room" || r.kind === "simulator" ? r.id : ""),
+      simulatorTcId: simulatorAssignment?.tcId||(r.id==="SIM-737MAX"?"ID303264":""),
       title: lesson?.title || params.get("lessonTitle") || "",
       notes: "",
       overdueAlertMinutes: "",
@@ -961,10 +964,12 @@ export function SchedulerPage() {
       setMessageAction({href: "/maintenance", label: "Ouvrir la maintenance et les SNAG"});
       return;
     }
+    const selectedLesson=lessonOptions.find(option=>option.id===draft.lessonPlanId);
+    const simulatorAssignment=draft.type==="Simulateur"?selectedLesson?.simulatorAssignment:undefined;
     const e: SchedulerEvent = {
       ...previous,
       id: draft.id || `event-${Date.now()}`,
-      resourceId: draft.resourceId,
+      resourceId: simulatorAssignment?.resourceId||draft.resourceId,
       date: draft.date,
       type: draft.type,
       startMinutes: draft.startMinutes,
@@ -973,8 +978,8 @@ export function SchedulerPage() {
       studentName: draft.studentName || undefined,
       aircraftId: draft.aircraftId || undefined,
       instructorId: draft.instructorId || undefined,
-      roomId: draft.roomId || undefined,
-      simulatorTcId: draft.simulatorTcId || undefined,
+      roomId: simulatorAssignment?.resourceId||draft.roomId||undefined,
+      simulatorTcId: simulatorAssignment?.tcId||draft.simulatorTcId||undefined,
       title: draft.title || draft.type,
       notes: draft.notes,
       overdueAlertMinutes: draft.overdueAlertMinutes
@@ -2145,6 +2150,7 @@ export function SchedulerPage() {
                       lessonPdfPath: option?.pdfPath || "",
                       lessonComponentId: option?.componentId || "",
                       title: option?.title || draft.title,
+                      ...(option?.simulatorAssignment?{resourceId:option.simulatorAssignment.resourceId,roomId:option.simulatorAssignment.resourceId,simulatorTcId:option.simulatorAssignment.tcId}:{}),
                     });
                   }}
                 >

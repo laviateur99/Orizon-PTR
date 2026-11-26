@@ -7,6 +7,7 @@ import { inviteUser } from "@/features/auth/inviteUser";
 import { hashPin, randomPinSalt } from "@/features/auth/pin";
 import { schoolScope, withSchoolOrg } from "@/features/organizations/scope";
 import { ATPA_PROGRAM } from "@/features/programs/data";
+import { simulatorAssignmentForLesson, simulatorAssignmentForPhase } from "@/features/programs/simulatorAssignment";
 import { RENTAL_AGREEMENT } from "@/features/students/agreements";
 import { programAgreementFor } from "@/features/students/programAgreements";
 import { PRE_SOLO_EXERCISES } from "@/features/students/preSoloExercises";
@@ -200,6 +201,15 @@ async function normalizeCompletedDemoFlightHours() {
       await batch.commit();
     }
   }
+  const simulators=snapshot.docs.filter(item=>item.data().status==="Complété"&&item.data().type==="Simulateur");
+  for(let start=0;start<simulators.length;start+=BATCH_LIMIT){
+    const batch=writeBatch(db);
+    simulators.slice(start,start+BATCH_LIMIT).forEach(item=>{
+      const data=item.data(),assignment=simulatorAssignmentForLesson(String(data.lessonPlanId||""),String(data.lessonComponentId||""));
+      if(assignment)batch.set(item.ref,{resourceId:assignment.resourceId,primaryResourceId:assignment.resourceId,roomId:assignment.resourceId,aircraftId:"",simulatorTcId:assignment.tcId,updatedAt:serverTimestamp()},{merge:true});
+    });
+    await batch.commit();
+  }
   await setDoc(doc(db, "students", DEMO_COMPLETE_STUDENT_ID), {
     flightHours: targetTenths / 10,
     groundHours: targetGroundTenths / 10,
@@ -290,12 +300,15 @@ export async function completeFinishedTrainingDemo(instructor: { id: string; nam
       const instrument = /instrument/i.test(`${component.title} ${component.category}`);
       const navigation = /navigation|vol-voyage/i.test(`${component.title} ${component.category}`);
       const flightHours = isGround || isSimulator ? 0 : duration;
+      const simulatorAssignment=isSimulator?simulatorAssignmentForPhase(template.phase):undefined;
 
       if (!completedComponents.has(componentKey)) {
         writes.push(batch => batch.set(doc(db, "reservations", reservationId), withSchoolOrg({
           date, studentId: DEMO_COMPLETE_STUDENT_ID, studentName,
-          instructorId: instructor.id, aircraftId: aircraft.id,
-          resourceId: isGround ? instructor.id : aircraft.id, primaryResourceId: isGround ? instructor.id : aircraft.id,
+          instructorId: instructor.id, aircraftId: isGround||isSimulator?"":aircraft.id,
+          resourceId: isGround?instructor.id:isSimulator?simulatorAssignment?.resourceId:aircraft.id,
+          primaryResourceId: isGround?instructor.id:isSimulator?simulatorAssignment?.resourceId:aircraft.id,
+          roomId:isSimulator?simulatorAssignment?.resourceId:undefined,simulatorTcId:isSimulator?simulatorAssignment?.tcId:undefined,
           type: isGround ? "Sol" : isSimulator ? "Simulateur" : isSolo ? "Solo" : "Double commande",
           reservationType: isGround ? "Ground" : isSimulator ? "Simulator" : "Flight",
           startMinutes, endMinutes, startTime: clock(startMinutes), endTime: clock(endMinutes),
