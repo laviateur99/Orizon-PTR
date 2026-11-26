@@ -228,6 +228,9 @@ export function PTRStudentPage({ studentId }: { studentId: string }) {
 
 	  const orderedLessons = useMemo(() => lessons.map(lesson=>officialLessonDefinition(lesson,student)).sort((a,b) =>
 	    a.lessonNumber.localeCompare(b.lessonNumber, undefined, { numeric: true })), [lessons,student]);
+	  const preparatoryGroundRows=useMemo(()=>reservations.filter(item=>item.status==="Complété"&&item.type==="Sol")
+	    .sort((a,b)=>a.date.localeCompare(b.date)),[reservations]);
+	  const preparatoryGroundHours=useMemo(()=>preparatoryGroundRows.reduce((sum,item)=>sum+(item.groundTimeHours??Math.max(0,((timeMinutes(item.endTime)||0)-(timeMinutes(item.startTime)||0))/60)),0),[preparatoryGroundRows]);
 	  const selected = orderedLessons.find(item=>item.id===selectedId)||orderedLessons[0];
 	  const selectedComponent:LessonComponent|undefined=selected?.components?.[selectedComponentIndex]||selected?.components?.[0];
 	  const isGroundLesson=selectedComponent?isGroundModality(selectedComponent.modality):false;
@@ -534,6 +537,10 @@ export function PTRStudentPage({ studentId }: { studentId: string }) {
         <div className="progress-bar"><span style={{ width: `${progress}%` }} /></div>
       </section>
       <StudentTheoryRecordPanel studentId={studentId}/>
+      <details className="pre-solo-details">
+        <summary>Leçons préparatoires au sol — {preparatoryGroundHours.toFixed(1)} h</summary>
+        <section className="card"><p>Activités au sol complétées dans les plans de leçon du PTR. Elles demeurent séparées des cours théoriques avec registre de présence.</p><div className="reservation-list">{preparatoryGroundRows.map(item=><div className="reservation-row" key={item.id}><div><b>{item.date} · {item.title}</b><span>{(item.groundTimeHours??Math.max(0,((timeMinutes(item.endTime)||0)-(timeMinutes(item.startTime)||0))/60)).toFixed(1)} h · {instructors.find(value=>value.id===item.instructorId)?.name||"Instructeur"}</span></div><span className="status-badge">Complété</span></div>)}{!preparatoryGroundRows.length&&<p>Aucune leçon préparatoire au sol complétée.</p>}</div></section>
+      </details>
       <details className="pre-solo-details">
         <summary>Recommandation de test en vol</summary>
         <FlightTestRecommendationPanel studentId={studentId}/>

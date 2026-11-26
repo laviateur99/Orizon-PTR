@@ -147,6 +147,8 @@ export function PTRPrintPage({studentId}:{studentId:string}){
   },[studentId,allowed]);
   const completed=useMemo(()=>reservations.filter(item=>item.status==="Complété").sort((a,b)=>a.date.localeCompare(b.date)),[reservations]);
   const theoryRows=useMemo(()=>theory.filter(item=>item.status==="Complétée").sort((a,b)=>a.date.localeCompare(b.date)),[theory]);
+  const preparatoryGroundRows=useMemo(()=>completed.filter(item=>item.type==="Sol"),[completed]);
+  const preparatoryGroundHours=useMemo(()=>preparatoryGroundRows.reduce((sum,item)=>sum+(item.groundTimeHours??duration(item.startTime,item.endTime)),0),[preparatoryGroundRows]);
   const lessonMap=useMemo(()=>new Map(lessons.map(item=>[item.id,officialLessonDefinition(item,student)])),[lessons,student]);
   const totals=useMemo(()=>completed.reduce((sum,item)=>{
     const elapsed=item.hobbsStart!==undefined&&item.hobbsEnd!==undefined?Math.max(0,item.hobbsEnd-item.hobbsStart):(item.airtimeMinutes||0)/60;
@@ -286,7 +288,8 @@ export function PTRPrintPage({studentId}:{studentId:string}){
         {theoryRows.map(item=><tr key={item.id}><td>{item.date}</td><td><b>{item.title}</b>{item.topic&&<small>{item.topic}</small>}</td><td>{item.instructorName}</td><td>{item.attendance[studentId]||"Non consignée"}</td><td>{item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime).toFixed(1):"0.0"}</td></tr>)}
         {!theoryRows.length&&<tr><td colSpan={5}>Aucune formation théorique complétée.</td></tr>}
       </tbody><tfoot><tr><th colSpan={4}>Total des heures reconnues</th><th>{theoryHours.toFixed(1)}</th></tr></tfoot></table>
-      <Certification name={fullName(student)} text="Les inscriptions sur cette page correspondent au registre électronique de présence et de formation théorique."/>
+      <table className="print-table print-ground"><thead><tr><th colSpan={4}>Leçons préparatoires au sol liées aux plans du PTR</th><th>Heures</th></tr></thead><tbody><tr><td colSpan={4}>{preparatoryGroundRows.length} activité(s) complétée(s) — détail conservé dans les plans de leçon et le registre électronique</td><td><b>{preparatoryGroundHours.toFixed(1)}</b></td></tr></tbody></table>
+      <Certification name={fullName(student)} text="Les cours théoriques avec présence et les leçons préparatoires au sol sont consignés séparément afin d’éviter tout double comptage."/>
     </PrintSheet>
 
     <PrintSheet number="4" title="Registre de l’entraînement en vol" subtitle="Flight Training Record">
