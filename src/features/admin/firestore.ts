@@ -117,6 +117,22 @@ async function normalizeCompletedDemoFlightHours() {
     where("studentId", "==", DEMO_COMPLETE_STUDENT_ID),
     ...schoolScope(),
   ));
+  const legacyDemoReservations=snapshot.docs.filter(item=>{
+    const data=item.data();
+    return data.status!=="Annulé"&&data.isTestData===true&&!/^demo-complete-\d{3}-\d+$/.test(item.id);
+  });
+  for(let start=0;start<legacyDemoReservations.length;start+=BATCH_LIMIT){
+    const batch=writeBatch(db);
+    legacyDemoReservations.slice(start,start+BATCH_LIMIT).forEach(item=>batch.set(item.ref,{
+      status:"Annulé",
+      cancellationReason:"Ancienne réservation de démonstration remplacée par le parcours PL1 à PL102.",
+      updatedAt:serverTimestamp(),
+    },{merge:true}));
+    await batch.commit();
+  }
+  if(legacyDemoReservations.length){
+    snapshot=await getDocs(query(collection(db,"reservations"),where("studentId","==",DEMO_COMPLETE_STUDENT_ID),...schoolScope()));
+  }
   const demoReservationComponent=(item:(typeof snapshot.docs)[number])=>{
     const data=item.data();
     const idMatch=item.id.match(/^demo-complete-(\d{3})-(\d+)$/);
