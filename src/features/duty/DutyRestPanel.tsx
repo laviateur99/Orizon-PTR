@@ -78,7 +78,7 @@ export function DutyRestPanel({personId,role}:{personId:string;role:Role}){
     <header><div><span>GESTION DE LA FATIGUE</span><h2>Temps de service et de repos</h2><p>Calcul selon la politique du manuel de formation Orizon.</p></div><div className="duty-free-days"><b className={freeDays(7)>=1?"ok":"bad"}>{freeDays(7)}/7</b><span>jours sans service</span><b className={freeDays(28)>=4?"ok":"bad"}>{freeDays(28)}/28</b><span>jours sans service</span></div></header>
     {error&&<div className="notice error">{error}</div>}
     <div className="duty-limit-grid">{totals.map(item=>{const percent=Math.min(100,Math.round(item.value/item.limit*100)),state=item.value>item.limit?"bad":percent>=80?"warn":"ok";return <article className={state} key={item.label}><span>{item.label}</span><strong>{item.value.toFixed(1)} h</strong><small>Limite : {item.limit} h</small><div><i style={{width:`${percent}%`}}/></div></article>})}</div>
-    <div className="duty-table-wrap"><table className="duty-table"><thead><tr><th>Date</th><th>Période de service</th><th>Activités</th><th>Service</th><th>Vol</th><th>Pauses</th><th>Repos précédent</th><th>État</th></tr></thead><tbody>{daily.slice(0,28).map(day=>{
+    <div className="duty-table-wrap"><table className="duty-table"><thead><tr><th>Date</th><th>Période de service</th><th>Activités</th><th>Service</th><th>Vol</th><th>Pauses</th><th>Repos précédent</th><th>État</th></tr></thead><tbody>{daily.map(day=>{
       const overlap=day.pauses.some(item=>item.overlap);
       const pauseOk=role==="instructor"||day.pauses.filter(item=>!item.overlap).every(item=>item.ok),overnightOk=day.overnight===undefined||day.overnight>=8;
       const exceeded=day.span>13||day.flight>dailyFlightLimit;
