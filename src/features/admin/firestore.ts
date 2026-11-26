@@ -119,7 +119,7 @@ async function normalizeCompletedDemoFlightHours() {
   ));
   const legacyDemoReservations=snapshot.docs.filter(item=>{
     const data=item.data();
-    return data.status!=="Annulé"&&data.isTestData===true&&!/^demo-complete-\d{3}-\d+$/.test(item.id);
+    return data.status!=="Annulé"&&!/^demo-complete-\d{3}-\d+$/.test(item.id);
   });
   for(let start=0;start<legacyDemoReservations.length;start+=BATCH_LIMIT){
     const batch=writeBatch(db);
