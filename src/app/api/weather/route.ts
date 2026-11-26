@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 const FALLBACK_STATION = "CYQB";
 
 type AviationWeatherMetar = {
@@ -59,7 +62,7 @@ export async function GET(request:NextRequest){
   try{
     const options={
       headers:{"User-Agent":"Orizon-Flight-Director/19.3.2"},
-      next:{revalidate:60}
+      cache:"no-store" as const
     };
     const [metarResponse,tafResponse]=await Promise.all([
       fetch(`https://aviationweather.gov/api/data/metar?ids=${station}&format=json`,options),
@@ -70,10 +73,13 @@ export async function GET(request:NextRequest){
     const forecasts:AviationWeatherTaf[]=tafResponse.ok&&tafResponse.status!==204
       ?await tafResponse.json() as AviationWeatherTaf[]
       :[];
-    const report=reports[0];
+    const report=reports.slice().sort((a,b)=>{
+      const time=(value:AviationWeatherMetar)=>new Date(observationTime(value.obsTime||value.reportTime)||0).getTime();
+      return time(b)-time(a);
+    })[0];
     const forecast=forecasts[0];
     if(!report)return NextResponse.json({error:"Aucune observation disponible"},{status:404});
-    return NextResponse.json({
+    const response=NextResponse.json({
       station,
       raw:report.rawOb||report.raw_text||"",
       observedAt:observationTime(report.obsTime||report.reportTime),
@@ -92,7 +98,10 @@ export async function GET(request:NextRequest){
       tafValidFrom:observationTime(forecast?.validTimeFrom),
       tafValidTo:observationTime(forecast?.validTimeTo)
     });
+    response.headers.set("Cache-Control","no-store, no-cache, must-revalidate, max-age=0");
+    response.headers.set("Pragma","no-cache");
+    return response;
   }catch{
-    return NextResponse.json({error:"Le METAR est temporairement indisponible."},{status:502});
+    return NextResponse.json({error:"Le METAR est temporairement indisponible."},{status:502,headers:{"Cache-Control":"no-store, no-cache, must-revalidate, max-age=0"}});
   }
 }

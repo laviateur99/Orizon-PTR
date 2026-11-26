@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { subscribeDashboard, type DashboardSnapshot } from "./firestore";
 import {useAuth} from "@/features/auth/AuthProvider";
@@ -124,6 +124,7 @@ export function DashboardPage(){
   const [weather,setWeather]=useState<WeatherSnapshot|null>(null);
   const [weatherError,setWeatherError]=useState("");
   const [weatherLoading,setWeatherLoading]=useState(true);
+  const weatherRequest=useRef(0);
   const [runway,setRunway]=useState("");
   const [aircraftType,setAircraftType]=useState("");
   const[pendingLeaves,setPendingLeaves]=useState(0);
@@ -145,25 +146,29 @@ export function DashboardPage(){
     setRunway(window.localStorage.getItem("orizon-active-runway")||"");
     setAircraftType(window.localStorage.getItem("orizon-weather-aircraft")||"");
   },[]);
-  useEffect(()=>{
-    let active=true;
-    async function loadWeather(){
+  const loadWeather=useCallback(async()=>{
+      const requestId=++weatherRequest.current;
       setWeatherLoading(true);
       try{
-        const response=await fetch("/api/weather?station=CYQB",{cache:"no-store"});
+        const response=await fetch(`/api/weather?station=CYQB&fresh=${Date.now()}`,{cache:"no-store",headers:{"Cache-Control":"no-cache"}});
         if(!response.ok)throw new Error("METAR indisponible");
         const report=await response.json() as WeatherSnapshot;
-        if(active){setWeather(report);setWeatherError("");}
+        if(requestId===weatherRequest.current){setWeather(report);setWeatherError("");}
       }catch{
-        if(active)setWeatherError("La météo de CYQB est temporairement indisponible.");
+        if(requestId===weatherRequest.current)setWeatherError("La météo de CYQB est temporairement indisponible.");
       }finally{
-        if(active)setWeatherLoading(false);
+        if(requestId===weatherRequest.current)setWeatherLoading(false);
       }
-    }
-    void loadWeather();
-    const timer=window.setInterval(()=>void loadWeather(),300000);
-    return()=>{active=false;window.clearInterval(timer)};
   },[]);
+  useEffect(()=>{
+    void loadWeather();
+    const refresh=()=>void loadWeather();
+    const visible=()=>{if(document.visibilityState==="visible")refresh()};
+    const timer=window.setInterval(refresh,60000);
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",visible);
+    return()=>{window.clearInterval(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",visible)};
+  },[loadWeather]);
   const windAssessment=weather?calculateWind(weather,runway,aircraftType):undefined;
   const windResultStatus=!windAssessment?"caution":windAssessment.crosswind>windAssessment.limit||windAssessment.headwind< -5?"no":windAssessment.headwind<0||windAssessment.crosswind>=windAssessment.limit*.8?"caution":"yes";
   return <>
@@ -178,7 +183,7 @@ export function DashboardPage(){
           <span className="weather-label">Météo opérationnelle</span>
           <h2>METAR CYQB</h2>
         </div>
-        <strong className={`flight-category ${(weather?.category||"").toLowerCase()}`}>{weather?.category||"—"}</strong>
+        <div style={{display:"flex",alignItems:"center",gap:10}}><button className="button secondary small" onClick={()=>void loadWeather()} disabled={weatherLoading}>{weatherLoading?"Actualisation…":"Actualiser"}</button><strong className={`flight-category ${(weather?.category||"").toLowerCase()}`}>{weather?.category||"—"}</strong></div>
       </header>
       {weatherLoading&&!weather&&<p className="muted">Chargement de la météo…</p>}
       {weatherError&&<div className="notice error">{weatherError}</div>}
