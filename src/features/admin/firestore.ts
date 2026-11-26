@@ -110,6 +110,72 @@ const isoDateBetween = (position: number, total: number) => {
 
 const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
+async function normalizeCompletedDemoFlightHours() {
+  const snapshot = await getDocs(query(
+    collection(db, "reservations"),
+    where("studentId", "==", DEMO_COMPLETE_STUDENT_ID),
+    ...schoolScope(),
+  ));
+  const flights = snapshot.docs.filter(item => {
+    const data = item.data();
+    return data.status === "Complété" && (data.type === "Double commande" || data.type === "Solo");
+  });
+  const targetTenths = Math.round(ATPA_PROGRAM.lessons.flatMap(lesson => lesson.components)
+    .reduce((total, component) => total + Number(component.hours.doubleCommande || 0) + Number(component.hours.solo || 0), 0) * 10);
+  const sourceHours = flights.map(item => {
+    const data = item.data();
+    const start = Number(data.hobbsStart);
+    const end = Number(data.hobbsEnd);
+    const elapsed = Number.isFinite(start) && Number.isFinite(end) && end >= start
+      ? end - start
+      : Number(data.hobbsElapsed || 0) || Number(data.airtimeMinutes || 0) / 60;
+    return Math.max(0, elapsed);
+  });
+  const sourceTotal = sourceHours.reduce((sum, value) => sum + value, 0);
+  if (!flights.length || sourceTotal <= 0) return 0;
+
+  const exactTenths = sourceHours.map(value => value / sourceTotal * targetTenths);
+  const assignedTenths = exactTenths.map(value => Math.floor(value));
+  let remaining = targetTenths - assignedTenths.reduce((sum, value) => sum + value, 0);
+  exactTenths.map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+    .sort((a, b) => b.fraction - a.fraction)
+    .forEach(item => { if (remaining > 0) { assignedTenths[item.index] += 1; remaining -= 1; } });
+
+  const writes = flights.map((item, index) => {
+    const data = item.data();
+    const credited = assignedTenths[index] / 10;
+    const previous = sourceHours[index];
+    const start = Number.isFinite(Number(data.hobbsStart)) ? Number(data.hobbsStart) : 3000 + index * 3;
+    const day = Number(data.dayHours || 0);
+    const night = Number(data.nightHours || 0);
+    const dayNightTotal = day + night;
+    const scaled = (value: unknown) => previous > 0 ? Math.round(Number(value || 0) / previous * credited * 10) / 10 : 0;
+    return (batch: ReturnType<typeof writeBatch>) => batch.set(item.ref, {
+      hobbsStart: start,
+      hobbsEnd: Math.round((start + credited) * 10) / 10,
+      hobbsElapsed: credited,
+      actualDurationHours: credited,
+      airtimeMinutes: Math.round(credited * 60),
+      dayHours: dayNightTotal > 0 ? Math.round(day / dayNightTotal * credited * 10) / 10 : credited,
+      nightHours: dayNightTotal > 0 ? Math.round(night / dayNightTotal * credited * 10) / 10 : 0,
+      instrumentAircraftHours: scaled(data.instrumentAircraftHours),
+      crossCountryDayHours: scaled(data.crossCountryDayHours),
+      crossCountryNightHours: scaled(data.crossCountryNightHours),
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+  });
+  for (let start = 0; start < writes.length; start += BATCH_LIMIT) {
+    const batch = writeBatch(db);
+    writes.slice(start, start + BATCH_LIMIT).forEach(write => write(batch));
+    await batch.commit();
+  }
+  await setDoc(doc(db, "students", DEMO_COMPLETE_STUDENT_ID), {
+    flightHours: targetTenths / 10,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+  return targetTenths / 10;
+}
+
 /**
  * Complète le dossier réglementaire fictif utilisé pendant les démonstrations.
  * L'opération est idempotente : les identifiants des activités et évaluations sont
@@ -354,7 +420,9 @@ export async function completeFinishedTrainingDemo(instructor: { id: string; nam
     await batch.commit();
   }
 
-  return { lessonsCompleted, reservationsCreated, evaluationsCreated, aircraft: aircraft.registration || aircraft.id, complianceRecords: 4 };
+  const normalizedFlightHours = await normalizeCompletedDemoFlightHours();
+
+  return { lessonsCompleted, reservationsCreated, evaluationsCreated, aircraft: aircraft.registration || aircraft.id, complianceRecords: 4, normalizedFlightHours };
 }
 
 const localDateDaysAgo=(days:number)=>{

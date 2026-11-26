@@ -17,6 +17,11 @@ const flightDuration=(event:SchedulerEvent,role:Role)=>{
   return Math.max(0,event.endMinutes-event.startMinutes)/60;
 };
 const displayHour=(minutes:number)=>`${String(Math.floor(minutes/60)).padStart(2,"0")}:${String(minutes%60).padStart(2,"0")}`;
+const displayRest=(hours:number)=>{
+  if(hours<24)return `${hours.toFixed(1)} h`;
+  const fullHours=Math.round(hours*10)/10,days=Math.floor(fullHours/24),remaining=Math.round((fullHours-days*24)*10)/10;
+  return `${days} j ${remaining.toFixed(1)} h (${fullHours.toFixed(1)} h)`;
+};
 const maxDutyPeriod=(values:DutyItem[])=>{
   if(!values.length)return 0;
   let start=values[0].start.getTime(),end=values[0].end.getTime(),maximum=0;
@@ -80,8 +85,8 @@ export function DutyRestPanel({personId,role}:{personId:string;role:Role}){
       const exceeded=day.span>13||day.flight>dailyFlightLimit;
       const label=exceeded?"Dépassement":overlap?"Chevauchement d’activités":!pauseOk?"Pause insuffisante":!overnightOk?"Repos à confirmer":"Conforme";
       const badge=exceeded||overlap?"danger":!pauseOk||!overnightOk?"warn":"ok";
-      return <tr key={day.date}><td>{day.date}</td><td>{displayHour(day.items[0].event.startMinutes)}–{displayHour(day.items[day.items.length-1].event.endMinutes)}</td><td>{day.items.map(item=>item.event.title).join(" · ")}</td><td>{day.span.toFixed(1)} h</td><td>{day.flight.toFixed(1)} h</td><td title={day.pauses.flatMap(item=>item.confirmation?[`${item.confirmation.confirmedByName} · ${item.confirmation.confirmedAt}`]:[]).join("; ")} className={pauseOk?"ok":"warn"}>{role==="instructor"?"Non applicable":day.pauses.length?pauseOk?(day.pauses.some(item=>item.confirmation)?"Confirmées par l’instructeur":"Conformes"):"Insuffisante":"—"}</td><td className={overnightOk?"ok":"warn"}>{day.overnight===undefined?"—":`${day.overnight.toFixed(1)} h${overnightOk?"":" · sommeil à confirmer"}`}</td><td><span className={`badge ${badge}`}>{label}</span></td></tr>;
+      return <tr key={day.date}><td>{day.date}</td><td>{displayHour(day.items[0].event.startMinutes)}–{displayHour(day.items[day.items.length-1].event.endMinutes)}</td><td>{day.items.map(item=>item.event.title).join(" · ")}</td><td>{day.span.toFixed(1)} h</td><td>{day.flight.toFixed(1)} h</td><td title={day.pauses.flatMap(item=>item.confirmation?[`${item.confirmation.confirmedByName} · ${item.confirmation.confirmedAt}`]:[]).join("; ")} className={pauseOk?"ok":"warn"}>{role==="instructor"?"Non applicable":day.pauses.length?pauseOk?(day.pauses.some(item=>item.confirmation)?"Confirmées par l’instructeur":"Conformes"):"Insuffisante":"—"}</td><td className={overnightOk?"ok":"warn"}>{day.overnight===undefined?"—":`${displayRest(day.overnight)}${overnightOk?"":" · sommeil à confirmer"}`}</td><td><span className={`badge ${badge}`}>{label}</span></td></tr>;
     })}{!daily.length&&<tr><td colSpan={8}>Aucune activité assignée.</td></tr>}</tbody></table></div>
-    <p className="duty-disclaimer">Le repos de 8 heures est une indication basée sur l’intervalle disponible entre deux périodes. Flight Director ne peut pas confirmer le sommeil réellement obtenu. Le déplacement entre les activités n’est pas comptabilisé.</p>
+    <p className="duty-disclaimer">Le repos précédent représente tout l’intervalle écoulé depuis la dernière activité consignée, y compris les journées sans service. Par exemple, 116 h correspondent à 4 j 20 h et constituent un repos conforme. Le seuil de 8 heures demeure une indication : Flight Director ne peut pas confirmer le sommeil réellement obtenu. Le déplacement entre les activités n’est pas comptabilisé.</p>
   </section>;
 }
