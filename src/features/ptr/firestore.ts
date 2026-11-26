@@ -225,31 +225,37 @@ export async function resetLessonAfterActivityRemoval(value:{
 }
 
 export function subscribeReservations(studentId: string, handlers: LiveHandlers<ReservationOption>) {
-  return scoped("reservations", studentId, (id, data) => ({
+  return scoped("reservations", studentId, (id, data) => {
+    const type=text(data.type);
+    const isSimulator=type==="Simulateur";
+    const groundTime=typeof data.groundTimeHours==="number"?data.groundTimeHours:undefined;
+    const scheduledHours=Math.max(0,(Number(data.endMinutes||0)-Number(data.startMinutes||0))/60);
+    const ftdTime=typeof data.ftdHours==="number"&&data.ftdHours>0?data.ftdHours:groundTime??scheduledHours;
+    return ({
     id,
     date: text(data.date),
     startTime: text(data.startTime),
     endTime: text(data.endTime),
     title: text(data.title) || text(data.lesson) || text(data.type),
-    type: text(data.type),
+    type,
     instructorId: text(data.instructorId),
     aircraftId:text(data.aircraftId),lessonPlanId:text(data.lessonPlanId),lessonComponentId:text(data.lessonComponentId)||undefined,simulatorTcId:text(data.simulatorTcId)||undefined,
     status:text(data.status),hobbsStart:typeof data.hobbsStart==="number"?data.hobbsStart:undefined,
     hobbsEnd:typeof data.hobbsEnd==="number"?data.hobbsEnd:undefined,
     takeoffTime:text(data.takeoffTime),landingTime:text(data.landingTime),
     airtimeMinutes:typeof data.airtimeMinutes==="number"?data.airtimeMinutes:undefined,
-    groundTimeHours:typeof data.groundTimeHours==="number"?data.groundTimeHours:undefined,
-    flightCrewRole:(text(data.flightCrewRole)==="PIC"?"PIC":text(data.flightCrewRole)==="Double"?"Double":undefined) as ReservationOption["flightCrewRole"],
-    dayHours:typeof data.dayHours==="number"?data.dayHours:undefined,nightHours:typeof data.nightHours==="number"?data.nightHours:undefined,
-    instrumentAircraftHours:typeof data.instrumentAircraftHours==="number"?data.instrumentAircraftHours:undefined,ftdHours:typeof data.ftdHours==="number"?data.ftdHours:undefined,
-    crossCountryDayHours:typeof data.crossCountryDayHours==="number"?data.crossCountryDayHours:undefined,crossCountryNightHours:typeof data.crossCountryNightHours==="number"?data.crossCountryNightHours:undefined,
-    routeFrom:text(data.routeFrom),routeTo:text(data.routeTo),
+    groundTimeHours:isSimulator?ftdTime:groundTime,
+    flightCrewRole:(isSimulator?undefined:text(data.flightCrewRole)==="PIC"?"PIC":text(data.flightCrewRole)==="Double"?"Double":undefined) as ReservationOption["flightCrewRole"],
+    dayHours:isSimulator?0:typeof data.dayHours==="number"?data.dayHours:undefined,nightHours:isSimulator?0:typeof data.nightHours==="number"?data.nightHours:undefined,
+    instrumentAircraftHours:isSimulator?0:typeof data.instrumentAircraftHours==="number"?data.instrumentAircraftHours:undefined,ftdHours:isSimulator?ftdTime:typeof data.ftdHours==="number"?data.ftdHours:undefined,
+    crossCountryDayHours:isSimulator?0:typeof data.crossCountryDayHours==="number"?data.crossCountryDayHours:undefined,crossCountryNightHours:isSimulator?0:typeof data.crossCountryNightHours==="number"?data.crossCountryNightHours:undefined,
+    routeFrom:isSimulator?"":text(data.routeFrom),routeTo:isSimulator?"":text(data.routeTo),
     checkInMetar:text(data.checkInMetar),checkOutMetar:text(data.checkOutMetar),
     metarStation:text(data.metarStation),checkedInAt:text(data.checkedInAt),
     checkedInBy:text(data.checkedInBy),checkedOutAt:text(data.checkedOutAt),
     checkedOutBy:text(data.checkedOutBy),ptrCorrectionReason:text(data.ptrCorrectionReason),ptrCorrectedAt:text(data.ptrCorrectedAt),
     ptrCorrectedBy:data.ptrCorrectedBy&&typeof data.ptrCorrectedBy==="object"?{uid:text(data.ptrCorrectedBy.uid),name:text(data.ptrCorrectedBy.name),role:text(data.ptrCorrectedBy.role)}:undefined
-  }), handlers);
+  });}, handlers);
 }
 
 const timeSnapshot=(value:unknown):PTRTimeSnapshot=>{
