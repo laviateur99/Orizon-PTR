@@ -1,5 +1,5 @@
 import {
-  collection, doc, getDocs, query, serverTimestamp, setDoc, where, writeBatch,
+  collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, where, writeBatch,
   type DocumentReference,
 } from "firebase/firestore";
 import { db } from "@/services/firebase/client";
@@ -329,7 +329,8 @@ export async function completeFinishedTrainingDemo(instructor: { id: string; nam
   }
 
   const rentalSignedAt = "2025-03-03T09:00:00-05:00";
-  writes.push(batch => batch.set(doc(db, "studentAgreements", DEMO_COMPLETE_STUDENT_ID), {
+  const rentalAgreementRef = doc(db, "studentAgreements", DEMO_COMPLETE_STUDENT_ID);
+  if (!(await getDoc(rentalAgreementRef)).exists()) writes.push(batch => batch.set(rentalAgreementRef, {
     studentId: DEMO_COMPLETE_STUDENT_ID, documentId: RENTAL_AGREEMENT.id,
     documentTitle: RENTAL_AGREEMENT.title, documentVersion: RENTAL_AGREEMENT.version,
     documentSha256: RENTAL_AGREEMENT.sha256, signerName: studentName, signerAddress: studentAddress,
@@ -348,7 +349,8 @@ export async function completeFinishedTrainingDemo(instructor: { id: string; nam
     language: "Français", status: "Diplômé", primaryInstructorId: instructor.id, theoryCohortId: "",
     startDate: "2025-03-03", flightHours: 0, groundHours: 0, notes: "Dossier fictif de démonstration",
   } satisfies Student, "");
-  writes.push(batch => batch.set(doc(db, "students", DEMO_COMPLETE_STUDENT_ID, "programAgreements", programDefinition.key), {
+  const programAgreementRef = doc(db, "students", DEMO_COMPLETE_STUDENT_ID, "programAgreements", programDefinition.key);
+  if (!(await getDoc(programAgreementRef)).exists()) writes.push(batch => batch.set(programAgreementRef, {
     studentId: DEMO_COMPLETE_STUDENT_ID, studentProgram: "ATP(A) intégré",
     programTrack: programDefinition.track, documentKey: programDefinition.key,
     documentTitle: programDefinition.title, documentVersion: programDefinition.version,
