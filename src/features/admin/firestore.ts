@@ -117,15 +117,27 @@ async function normalizeCompletedDemoFlightHours() {
     where("studentId", "==", DEMO_COMPLETE_STUDENT_ID),
     ...schoolScope(),
   ));
-  const demoReservations=snapshot.docs.filter(item=>/^demo-complete-\d{3}-\d+$/.test(item.id));
+  const demoReservationComponent=(item:(typeof snapshot.docs)[number])=>{
+    const data=item.data();
+    const idMatch=item.id.match(/^demo-complete-(\d{3})-(\d+)$/);
+    const lessonMatch=String(data.lessonPlanId||"").match(/-(\d+)$/)||String(data.title||"").match(/Leçon\s+(\d+)/i);
+    const lessonNumber=idMatch?Number(idMatch[1]):lessonMatch?Number(lessonMatch[1]):undefined;
+    const lesson=ATPA_PROGRAM.lessons.find(value=>value.number===lessonNumber);
+    if(!lesson)return undefined;
+    const componentText=String(data.lessonComponentId||"");
+    const zeroBased=componentText.match(/::(\d+)$/);
+    const oneBased=componentText.match(/-(\d+)$/);
+    const componentIndex=idMatch?Number(idMatch[2]):zeroBased?Number(zeroBased[1]):oneBased?Number(oneBased[1])-1:lesson.components.length===1?0:undefined;
+    const component=componentIndex===undefined?undefined:lesson.components[componentIndex];
+    return component?{lesson,component}:undefined;
+  };
+  const demoReservations=snapshot.docs.filter(item=>Boolean(demoReservationComponent(item)));
   for(let start=0;start<demoReservations.length;start+=BATCH_LIMIT){
     const batch=writeBatch(db);
     demoReservations.slice(start,start+BATCH_LIMIT).forEach(item=>{
-      const match=item.id.match(/^demo-complete-(\d{3})-(\d+)$/);
-      if(!match)return;
-      const lesson=ATPA_PROGRAM.lessons.find(value=>value.number===Number(match[1]));
-      const component=lesson?.components[Number(match[2])];
-      if(!lesson||!component)return;
+      const resolved=demoReservationComponent(item);
+      if(!resolved)return;
+      const {lesson,component}=resolved;
       const modality=String(component.modality||"");
       const isGround=/sol|théorie/i.test(modality);
       const isSimulator=/simulateur|dev|ftd/i.test(modality)||Number(component.hours.dev||0)>0;
