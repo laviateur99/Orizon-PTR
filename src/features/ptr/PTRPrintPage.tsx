@@ -66,6 +66,29 @@ const minutes=(value:string)=>{const match=value.match(/^(\d{1,2}):(\d{2})$/);re
 const duration=(start:string,end:string)=>Math.max(0,Math.round((minutes(end)-minutes(start))/6)/10);
 const hours=(value:number|undefined)=>value===undefined||value<=0?"":value.toFixed(1);
 const fullName=(student:Student|null)=>student?`${student.firstName} ${student.lastName}`.trim():"";
+function chunkItems<T>(items:T[],size:number){
+  const chunks:T[][]=[];
+  for(let index=0;index<items.length;index+=size)chunks.push(items.slice(index,index+size));
+  return chunks.length?chunks:[[]];
+}
+type FlightTotals={dayDual:number;dayPic:number;nightDual:number;nightPic:number;instrumentAircraft:number;ftd:number;xcDayDual:number;xcDayPic:number;xcNightDual:number;xcNightPic:number};
+const emptyFlightTotals=():FlightTotals=>({dayDual:0,dayPic:0,nightDual:0,nightPic:0,instrumentAircraft:0,ftd:0,xcDayDual:0,xcDayPic:0,xcNightDual:0,xcNightPic:0});
+const calculateFlightTotals=(items:ReservationOption[])=>items.reduce((sum,item)=>{
+  const elapsed=item.hobbsStart!==undefined&&item.hobbsEnd!==undefined?Math.max(0,item.hobbsEnd-item.hobbsStart):(item.airtimeMinutes||0)/60;
+  const role=item.flightCrewRole||(item.type==="Solo"?"PIC":"Double");
+  const day=item.dayHours??(item.nightHours===undefined?elapsed:0),night=item.nightHours??0;
+  if(item.type==="Double commande"||item.type==="Solo"){
+    sum[role==="PIC"?"dayPic":"dayDual"]+=day;sum[role==="PIC"?"nightPic":"nightDual"]+=night;
+    sum[role==="PIC"?"xcDayPic":"xcDayDual"]+=item.crossCountryDayHours??0;
+    sum[role==="PIC"?"xcNightPic":"xcNightDual"]+=item.crossCountryNightHours??0;
+    sum.instrumentAircraft+=item.instrumentAircraftHours??0;
+  }
+  if(item.type==="Simulateur"){
+    const simulatorHours=item.ftdHours??item.groundTimeHours??duration(item.startTime,item.endTime);
+    sum.dayDual+=simulatorHours;sum.ftd+=simulatorHours;
+  }
+  return sum;
+},emptyFlightTotals());
 // Deux formats possibles pour une signature enregistrée : une image dessinée à la main (héritage,
 // data URI base64) ou, depuis le NIP électronique, une attestation textuelle horodatée — jamais
 // une image dans ce second cas, donc à afficher comme texte plutôt que dans une balise <img>.
@@ -164,24 +187,16 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       hours:item.groundTimeHours??duration(item.startTime,item.endTime)
     };
   }),[preparatoryGroundRows,lessons,student,instructors]);
-  const totals=useMemo(()=>completed.reduce((sum,item)=>{
-    const elapsed=item.hobbsStart!==undefined&&item.hobbsEnd!==undefined?Math.max(0,item.hobbsEnd-item.hobbsStart):(item.airtimeMinutes||0)/60;
-    const role=item.flightCrewRole||(item.type==="Solo"?"PIC":"Double");
-    const day=item.dayHours??(item.nightHours===undefined?elapsed:0),night=item.nightHours??0;
-    if(item.type==="Double commande"||item.type==="Solo"){
-      sum[role==="PIC"?"dayPic":"dayDual"]+=day;sum[role==="PIC"?"nightPic":"nightDual"]+=night;
-      sum[role==="PIC"?"xcDayPic":"xcDayDual"]+=item.crossCountryDayHours??0;
-      sum[role==="PIC"?"xcNightPic":"xcNightDual"]+=item.crossCountryNightHours??0;
-      sum.instrumentAircraft+=item.instrumentAircraftHours??0;
-    }
-    if(item.type==="Simulateur"){
-      const simulatorHours=item.ftdHours??item.groundTimeHours??duration(item.startTime,item.endTime);
-      sum.dayDual+=simulatorHours;
-      sum.ftd+=simulatorHours;
-    }
-    return sum;
-  },{dayDual:0,dayPic:0,nightDual:0,nightPic:0,instrumentAircraft:0,ftd:0,xcDayDual:0,xcDayPic:0,xcNightDual:0,xcNightPic:0}),[completed]);
+  const flightEntries=useMemo(()=>completed.filter(item=>["Double commande","Solo","Simulateur"].includes(item.type)),[completed]);
+  const flightPages=useMemo(()=>chunkItems(flightEntries,22),[flightEntries]);
+  const totals=useMemo(()=>calculateFlightTotals(flightEntries),[flightEntries]);
   const theoryHours=theoryRows.filter(item=>item.attendance[studentId]==="Présent").reduce((sum,item)=>sum+duration(item.startTime,item.endTime),0);
+  const groundRegisterEntries=useMemo(()=>[
+    ...theoryRows.map(item=>({id:`theory-${item.id}`,date:item.date,title:item.title,detail:item.topic,instructorName:item.instructorName,status:item.attendance[studentId]||"Non consignée",hours:item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime):0})),
+    ...preparatoryGroundDetails.map(item=>({id:`ground-${item.id}`,date:item.date,title:item.displayTitle,detail:"Leçon préparatoire au sol",instructorName:item.instructorName,status:"Complétée",hours:item.hours}))
+  ].sort((a,b)=>a.date.localeCompare(b.date)),[theoryRows,preparatoryGroundDetails,studentId]);
+  const groundPages=useMemo(()=>chunkItems(groundRegisterEntries,18),[groundRegisterEntries]);
+  const groundGrandTotal=theoryHours+preparatoryGroundHours;
   const sortedEvaluations=useMemo(()=>evaluations.slice().sort((a,b)=>(a.date||a.signedAt).localeCompare(b.date||b.signedAt)),[evaluations]);
   const groundCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>{
     const reservation=reservations.find(value=>value.id===item.reservationId);
@@ -309,34 +324,35 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       </div>
     </PrintSheet>
 
-    <PrintSheet number="3" title="Registre de l’instruction théorique au sol" subtitle="Ground School Instruction Record">
-      <table className="print-table print-ground"><thead><tr><th>Date</th><th>Sujet / Subject</th><th>Instructeur</th><th>Présence</th><th>Heures</th></tr></thead><tbody>
-        {theoryRows.map(item=><tr key={item.id}><td>{item.date}</td><td><b>{item.title}</b>{item.topic&&<small>{item.topic}</small>}</td><td>{item.instructorName}</td><td>{item.attendance[studentId]||"Non consignée"}</td><td>{item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime).toFixed(1):"0.0"}</td></tr>)}
-        {!theoryRows.length&&<tr><td colSpan={5}>Aucune formation théorique complétée.</td></tr>}
-      </tbody><tfoot><tr><th colSpan={4}>Total des heures reconnues</th><th>{theoryHours.toFixed(1)}</th></tr></tfoot></table>
-      <table className="print-table print-ground"><thead><tr><th>Date</th><th>Leçon préparatoire au sol</th><th>Instructeur</th><th>Statut</th><th>Heures</th></tr></thead><tbody>
-        {preparatoryGroundDetails.map(item=><tr key={item.id}><td>{item.date}</td><td><b>{item.displayTitle}</b></td><td>{item.instructorName}</td><td>Complétée</td><td>{item.hours.toFixed(1)}</td></tr>)}
-        {!preparatoryGroundDetails.length&&<tr><td colSpan={5}>Aucune leçon préparatoire au sol complétée.</td></tr>}
-      </tbody><tfoot><tr><th colSpan={4}>Total des leçons préparatoires au sol</th><th>{preparatoryGroundHours.toFixed(1)}</th></tr></tfoot></table>
-      <div className="ground-instruction-certification">
-        <SummaryCertification
-          title="Les inscriptions sur cette page sont certifiées exactes — Instructeur"
-          name={groundCertification?.instructorName||""}
-          date={groundCertification?.date||groundCertification?.signedAt?.slice(0,10)||""}
-          signatureSrc={groundCertification?.instructorSignature||""}
-        />
-      </div>
-    </PrintSheet>
+    {groundPages.map((page,pageIndex)=>{
+      const pageTotal=page.reduce((sum,item)=>sum+item.hours,0),lastPage=pageIndex===groundPages.length-1;
+      return <PrintSheet key={`ground-page-${pageIndex}`} number="3" title="Registre de l’instruction théorique au sol" subtitle="Ground School Instruction Record" referenceDetail={`Feuille ${pageIndex+1} de ${groundPages.length}`}>
+        <table className="print-table print-ground"><thead><tr><th>Date</th><th>Sujet / Subject</th><th>Instructeur</th><th>Présence / Statut</th><th>Heures</th></tr></thead><tbody>
+          {page.map(item=><tr key={item.id}><td>{item.date}</td><td><b>{item.title}</b>{item.detail&&<small>{item.detail}</small>}</td><td>{item.instructorName}</td><td>{item.status}</td><td>{item.hours.toFixed(1)}</td></tr>)}
+          {!page.length&&<tr><td colSpan={5}>Aucune instruction théorique au sol complétée.</td></tr>}
+        </tbody><tfoot>
+          <tr><th colSpan={4}>Sous-total de cette feuille</th><th>{pageTotal.toFixed(1)}</th></tr>
+          {lastPage&&<tr className="grand-total-row"><th colSpan={4}>Grand total - instruction théorique au sol</th><th>{groundGrandTotal.toFixed(1)}</th></tr>}
+        </tfoot></table>
+        {lastPage&&<div className="ground-instruction-certification"><SummaryCertification title="Les inscriptions sur cette page sont certifiées exactes — Instructeur" name={groundCertification?.instructorName||""} date={groundCertification?.date||groundCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundCertification?.instructorSignature||""}/></div>}
+      </PrintSheet>;
+    })}
 
-    <PrintSheet number="4" title="Registre de l’entraînement en vol" subtitle="Flight Training Record">
-      <table className="print-table print-flight-detail"><thead><tr><th rowSpan={2}>Date</th><th colSpan={2}>Avion</th><th rowSpan={2}>Commandant de bord</th><th colSpan={4}>Heures d’entraînement</th><th colSpan={2}>Instruments</th><th colSpan={4}>Vol-voyage</th><th colSpan={2}>Route du vol</th></tr><tr><th>Type</th><th>Immat.</th><th>Jour<br/>Double</th><th>Jour<br/>PIC</th><th>Nuit<br/>Double</th><th>Nuit<br/>PIC</th><th>Avion</th><th>FTD/DEV</th><th>Jour<br/>Double</th><th>Jour<br/>PIC</th><th>Nuit<br/>Double</th><th>Nuit<br/>PIC</th><th>De</th><th>À</th></tr></thead><tbody>
-        {completed.filter(item=>["Double commande","Solo","Simulateur"].includes(item.type)).flatMap(item=>{
-          const corrections=activityCorrections.filter(value=>value.reservationId===item.id).sort((a,b)=>a.eventAt.localeCompare(b.eventAt));
-          return [...corrections.flatMap(correction=>[flightTableRow(item,correction.previousValues,`${item.id}-${correction.id}-old`,"ptr-corrected-row"),<tr className="ptr-corrected-reason" key={`${item.id}-${correction.id}-reason`}><td colSpan={16}>Correction du {correction.eventAt?new Date(correction.eventAt).toLocaleString("fr-CA",{dateStyle:"long",timeStyle:"short"}):"—"} par {correction.correctedBy.name||"Administration"} · Motif : {correction.reason||"Non précisé"}</td></tr>]),flightTableRow(item,undefined,`${item.id}-current`)];
-        })}
-      </tbody><tfoot><tr><th colSpan={4}><span className="training-total-summary"><span>Totaux à ce jour</span><b>{(totals.dayDual+totals.dayPic+totals.nightDual+totals.nightPic).toFixed(1)}</b></span></th><th>{totals.dayDual.toFixed(1)}</th><th>{totals.dayPic.toFixed(1)}</th><th>{totals.nightDual.toFixed(1)}</th><th>{totals.nightPic.toFixed(1)}</th><th>{totals.instrumentAircraft.toFixed(1)}</th><th>{totals.ftd.toFixed(1)}</th><th>{totals.xcDayDual.toFixed(1)}</th><th>{totals.xcDayPic.toFixed(1)}</th><th>{totals.xcNightDual.toFixed(1)}</th><th>{totals.xcNightPic.toFixed(1)}</th><th colSpan={2}></th></tr></tfoot></table>
-      <Certification name={fullName(student)} text="Les inscriptions sur cette page proviennent des réservations ayant un check-in complété."/>
-    </PrintSheet>
+    {flightPages.map((page,pageIndex)=>{
+      const pageTotals=calculateFlightTotals(page),lastPage=pageIndex===flightPages.length-1;
+      return <PrintSheet key={`flight-page-${pageIndex}`} number="4" title="Registre de l’entraînement en vol" subtitle="Flight Training Record" referenceDetail={`Feuille ${pageIndex+1} de ${flightPages.length}`}>
+        <table className="print-table print-flight-detail"><thead><tr><th rowSpan={2}>Date</th><th colSpan={2}>Avion</th><th rowSpan={2}>Commandant de bord</th><th colSpan={4}>Heures d’entraînement</th><th colSpan={2}>Instruments</th><th colSpan={4}>Vol-voyage</th><th colSpan={2}>Route du vol</th></tr><tr><th>Type</th><th>Immat.</th><th>Jour<br/>Double</th><th>Jour<br/>PIC</th><th>Nuit<br/>Double</th><th>Nuit<br/>PIC</th><th>Avion</th><th>FTD/DEV</th><th>Jour<br/>Double</th><th>Jour<br/>PIC</th><th>Nuit<br/>Double</th><th>Nuit<br/>PIC</th><th>De</th><th>À</th></tr></thead><tbody>
+          {page.flatMap(item=>{
+            const corrections=activityCorrections.filter(value=>value.reservationId===item.id).sort((a,b)=>a.eventAt.localeCompare(b.eventAt));
+            return [...corrections.flatMap(correction=>[flightTableRow(item,correction.previousValues,`${item.id}-${correction.id}-old`,"ptr-corrected-row"),<tr className="ptr-corrected-reason" key={`${item.id}-${correction.id}-reason`}><td colSpan={16}>Correction du {correction.eventAt?new Date(correction.eventAt).toLocaleString("fr-CA",{dateStyle:"long",timeStyle:"short"}):"—"} par {correction.correctedBy.name||"Administration"} · Motif : {correction.reason||"Non précisé"}</td></tr>]),flightTableRow(item,undefined,`${item.id}-current`)];
+          })}
+        </tbody><tfoot>
+          <FlightTotalsRow label="Sous-total de cette feuille" totals={pageTotals}/>
+          {lastPage&&<FlightTotalsRow label="Grand total cumulatif" totals={totals} grand/>}
+        </tfoot></table>
+        {lastPage&&<Certification name={fullName(student)} text="Les anciennes lignes corrigées demeurent visibles, mais seules les valeurs courantes sont comprises dans les totaux."/>}
+      </PrintSheet>;
+    })}
 
     <PrintSheet number="5" title="Sommaire des exercices en vol" subtitle="Air Exercises Summary">
       <table className="print-table exercise-summary">
@@ -378,4 +394,8 @@ function PrintSheet({number,title,subtitle,referenceDetail,children}:{number:str
 function PrintField({label,value,wide=false}:{label:string;value:string;wide?:boolean}){return <div className={wide?"wide":""}><span>{label}</span><b>{value||"—"}</b></div>;}
 function Signer({title,name,licence,date,signature:src}:{title:string;name:string;licence:string;date:string;signature:string}){return <section className="print-signer"><h3>{title}</h3><div><PrintField label="Nom / Name" value={name}/><PrintField label="No de licence - classe" value={licence}/><PrintField label="Date" value={date}/></div>{signature({src,alt:title})}</section>;}
 function Certification({name,text}:{name:string;text:string}){return <div className="print-certification"><p>{text}</p><span><b>{name}</b> - Signature électronique au dossier - Date d’impression</span></div>;}
+function FlightTotalsRow({label,totals,grand=false}:{label:string;totals:FlightTotals;grand?:boolean}){
+  const trainingTotal=totals.dayDual+totals.dayPic+totals.nightDual+totals.nightPic;
+  return <tr className={grand?"grand-total-row":""}><th colSpan={4}><span className="training-total-summary"><span>{label}</span><b>{trainingTotal.toFixed(1)}</b></span></th><th>{totals.dayDual.toFixed(1)}</th><th>{totals.dayPic.toFixed(1)}</th><th>{totals.nightDual.toFixed(1)}</th><th>{totals.nightPic.toFixed(1)}</th><th>{totals.instrumentAircraft.toFixed(1)}</th><th>{totals.ftd.toFixed(1)}</th><th>{totals.xcDayDual.toFixed(1)}</th><th>{totals.xcDayPic.toFixed(1)}</th><th>{totals.xcNightDual.toFixed(1)}</th><th>{totals.xcNightPic.toFixed(1)}</th><th colSpan={2}></th></tr>;
+}
 function SummaryCertification({title,name,date,signatureSrc}:{title:string;name:string;date:string;signatureSrc:string}){return <section><p>{title}</p><div><span>Nom / Name<b>{name||"—"}</b></span><span>Signature{signature({src:signatureSrc,alt:title})}</span><span>Date<b>{date||"—"}</b></span></div></section>;}
