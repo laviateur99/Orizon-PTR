@@ -72,6 +72,12 @@ function chunkItems<T>(items:T[],size:number){
   return chunks.length?chunks:[[]];
 }
 type FlightTotals={dayDual:number;dayPic:number;nightDual:number;nightPic:number;instrumentAircraft:number;ftd:number;xcDayDual:number;xcDayPic:number;xcNightDual:number;xcNightPic:number};
+type TheorySticker={id:string;total:number;training:string;regulation:string;subjects:Array<[string,number,string?]>};
+const SESSION_ONE_STICKER:TheorySticker={id:"session-1-aec",total:165,training:"pilote privé dans un cours intégré",regulation:"RAC 421.26 (3) Connaissances et RAC 426.75 Exigences — cours intégré",subjects:[["Règlement de l’aviation canadien",6],["Aérodynamique et mécanique du vol",6],["Météorologie",9],["Cellules, moteurs et systèmes",9],["Instruments de vol",6],["Théorie de la radio et de l’électronique",9],["Navigation",6],["Opérations aériennes",9],["Conditions de délivrance des licences",3],["Facteurs humains incluant la prise de décisions du pilote",6],["Connaissances générales et autres",96]]};
+const ATP_STICKER:TheorySticker={id:"sessions-2-3-atpa",total:355,training:"pilote professionnel dans un cours intégré",regulation:"RAC 421.30 (3) Connaissances et RAC 426.75 Exigences — cours intégré",subjects:[["Règlement de l’aviation canadien",24],["Aérodynamique et mécanique du vol",12],["Météorologie",15],["Cellules, moteurs et systèmes",15],["Instruments de vol",13],["Théorie de la radio et de l’électronique",5],["Navigation",21],["Opérations aériennes",27],["Conditions de délivrance des licences",9],["Facteurs humains incluant la prise de décisions du pilote",12],["Connaissances générales et autres",82,"et formation ATP-MCC : 120 heures"]]};
+const CPL_INTEGRATED_STICKER:TheorySticker={id:"session-2-aec",total:165,training:"pilote professionnel dans un cours intégré",regulation:"RAC 421.30 (3) Connaissances et RAC 426.75 Exigences — cours intégré",subjects:[["Règlement de l’aviation canadien",24],["Aérodynamique et mécanique du vol",12],["Météorologie",15],["Cellules, moteurs et systèmes",15],["Instruments de vol",13],["Théorie de la radio et de l’électronique",5],["Navigation",21],["Opérations aériennes",27],["Conditions de délivrance des licences",9],["Facteurs humains incluant la prise de décisions du pilote",12],["Connaissances générales et autres",12]]};
+const PPL_MODULAR_STICKER:TheorySticker={id:"ppl-modular",total:60,training:"pilote privé dans un cours au format modulaire",regulation:"RAC 421.26 (3) Connaissances",subjects:[["Règlement de l’aviation canadien",6],["Aérodynamique et mécanique du vol",6],["Météorologie",9],["Cellules, moteurs et systèmes",9],["Instruments de vol",4],["Théorie de la radio et de l’électronique",2],["Navigation",6],["Opérations aériennes",9],["Conditions de délivrance des licences",3],["Facteurs humains incluant la prise de décisions du pilote",6]]};
+const CPL_MODULAR_STICKER:TheorySticker={id:"cpl-modular",total:80,training:"pilote professionnel dans un cours au format modulaire",regulation:"RAC 421.30 (3) Connaissances",subjects:[["Règlement de l’aviation canadien",9],["Aérodynamique et mécanique du vol",6],["Météorologie",12],["Cellules, moteurs et systèmes",9],["Instruments de vol",5],["Théorie de la radio et de l’électronique",3],["Navigation",15],["Opérations aériennes",9],["Conditions de délivrance des licences",3],["Facteurs humains incluant la prise de décisions du pilote",9]]};
 const emptyFlightTotals=():FlightTotals=>({dayDual:0,dayPic:0,nightDual:0,nightPic:0,instrumentAircraft:0,ftd:0,xcDayDual:0,xcDayPic:0,xcNightDual:0,xcNightPic:0});
 const calculateFlightTotals=(items:ReservationOption[])=>items.reduce((sum,item)=>{
   const elapsed=item.hobbsStart!==undefined&&item.hobbsEnd!==undefined?Math.max(0,item.hobbsEnd-item.hobbsStart):(item.airtimeMinutes||0)/60;
@@ -94,7 +100,6 @@ const calculateFlightTotals=(items:ReservationOption[])=>items.reduce((sum,item)
 // une image dans ce second cas, donc à afficher comme texte plutôt que dans une balise <img>.
 const signature=({src,alt}:{src:string;alt:string})=>!src?<span className="print-empty">Non signée</span>:src.startsWith("data:image")?<img className="print-signature" src={src} alt={alt}/>:<span className="print-signature-text">{src}</span>;
 const normalized=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-const isPreparatoryTheory=(session:TheorySession)=>session.courseTemplateId==="aec-ppl-preparatory"||normalized(session.program).includes("lecons preparatoires");
 const officialLessonNumber=(lesson:PTRLesson|undefined,reservation:ReservationOption|undefined)=>{
   const stored=lesson?.lessonNumber?.trim()||"";
   const technicalSource=lesson?.lessonPlanId||reservation?.lessonPlanId||stored;
@@ -247,15 +252,14 @@ export function PTRPrintPage({studentId}:{studentId:string}){
     });
   },[completed,isDemoStudent,aircraft]);
   const flightPages=useMemo(()=>chunkItems(flightEntries,16),[flightEntries]);
-  const theoryRegisterEntries=useMemo(()=>theoryRows.filter(item=>!isPreparatoryTheory(item)).map(item=>({id:`theory-${item.id}`,date:item.date,title:item.title,detail:item.topic,instructorName:item.instructorName,status:item.attendance[studentId]||"Non consignée",hours:item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime):0})).sort((a,b)=>a.date.localeCompare(b.date)),[theoryRows,studentId]);
-  const preparatoryRegisterEntries=useMemo(()=>[
-    ...theoryRows.filter(isPreparatoryTheory).map(item=>({id:`theory-${item.id}`,date:item.date,title:item.title,detail:item.topic,instructorName:item.instructorName,status:item.attendance[studentId]||"Non consignée",hours:item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime):0})),
-    ...preparatoryGroundDetails.map(item=>({id:`ground-${item.id}`,date:item.date,title:item.displayTitle,detail:"Leçon préparatoire au sol",instructorName:item.instructorName,status:"Complétée",hours:item.hours}))
-  ].sort((a,b)=>a.date.localeCompare(b.date)),[theoryRows,preparatoryGroundDetails,studentId]);
-  const groundSections=useMemo(()=>[
-    {key:"theory",title:"Registre de l’instruction théorique au sol",subtitle:"Ground School Instruction Record",entries:theoryRegisterEntries},
-    {key:"preparatory",title:"Registre des leçons préparatoires",subtitle:"Preparatory Ground Instruction Record",entries:preparatoryRegisterEntries}
-  ],[theoryRegisterEntries,preparatoryRegisterEntries]);
+  const theoryStickers=useMemo(()=>{
+    const present=theoryRows.filter(item=>item.attendance[studentId]==="Présent"),program=normalized(`${student?.program||""} ${student?.programType||""} ${student?.trainingProgramName||""}`);
+    if(!present.length)return[];
+    const integrated=/integre|atp/.test(program),professional=/cpl|professionnel/.test(program),advanced=present.some(item=>!["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""));
+    if(integrated&&/atp/.test(program))return advanced?[SESSION_ONE_STICKER,ATP_STICKER]:[SESSION_ONE_STICKER];
+    if(integrated)return advanced?[SESSION_ONE_STICKER,CPL_INTEGRATED_STICKER]:[SESSION_ONE_STICKER];
+    return[professional?CPL_MODULAR_STICKER:PPL_MODULAR_STICKER];
+  },[theoryRows,studentId,student]);
   const sortedEvaluations=useMemo(()=>evaluations.slice().sort((a,b)=>(a.date||a.signedAt).localeCompare(b.date||b.signedAt)),[evaluations]);
   const latestInstructorCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>Boolean(item.instructorSignature)),[sortedEvaluations]);
   const latestStudentCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>Boolean(item.studentSignature)),[sortedEvaluations]);
@@ -388,26 +392,12 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       </div>
     </PrintSheet>
 
-    {groundSections.flatMap((section,sectionIndex)=>{
-      const pages=chunkItems(section.entries,14);
-      return pages.map((page,pageIndex)=>{
-      const pageTotal=page.reduce((sum,item)=>sum+item.hours,0);
-      const cumulativeTotal=pages.slice(0,pageIndex+1).flat().reduce((sum,item)=>sum+item.hours,0);
-      const lastPage=pageIndex===pages.length-1;
-      return <PrintSheet key={`${section.key}-page-${pageIndex}`} number={sectionIndex===0?"3A":"3B"} title={section.title} subtitle={section.subtitle} referenceDetail={`Feuille ${pageIndex+1} de ${pages.length}`}>
-        <table className="print-table print-ground"><thead><tr><th>Date</th><th>Sujet / Subject</th><th>Instructeur</th><th>Présence / Statut</th><th>Heures</th></tr></thead><tbody>
-          {page.map(item=><tr key={item.id}><td>{item.date}</td><td><b>{item.title}</b>{item.detail&&<small>{item.detail}</small>}</td><td>{item.instructorName}</td><td>{item.status}</td><td>{item.hours.toFixed(1)}</td></tr>)}
-          {!page.length&&<tr><td colSpan={5}>Aucune instruction théorique au sol complétée.</td></tr>}
-        </tbody><tfoot>
-          <tr><th colSpan={4}>Sous-total de cette feuille</th><th>{pageTotal.toFixed(1)}</th></tr>
-          <tr className="grand-total-row"><th colSpan={4}>{lastPage?"Grand total cumulatif":"Total cumulatif depuis le début"}</th><th>{cumulativeTotal.toFixed(1)}</th></tr>
-        </tfoot></table>
-        <div className="record-page-certifications">
-          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Instructeur`} name={groundInstructorCertification?.instructorName||""} date={groundInstructorCertification?.date||groundInstructorCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundInstructorCertification?.instructorSignature||""}/></div>
-          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Élève`} name={fullName(student)} date={groundStudentCertification?.date||groundStudentCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundStudentCertification?.studentSignature||""}/></div>
-        </div>
-      </PrintSheet>;
-    });})}
+    <PrintSheet number="3" title="Sommaire de la formation théorique" subtitle="Ground School Training Summary" referenceDetail={`${theoryStickers.length} attestation(s)`}>
+      <div className={`theory-sticker-sheet ${theoryStickers.length===1?"single":""}`}>
+        {theoryStickers.map(sticker=><TheoryStickerBlock key={sticker.id} sticker={sticker} instructorName={groundInstructorCertification?.instructorName||""} instructorLicense={recommendation?.recommendingInstructorLicense||""} instructorSignature={groundInstructorCertification?.instructorSignature||""} studentName={fullName(student)} studentLicense={candidateLicense} studentSignature={groundStudentCertification?.studentSignature||""} date={groundInstructorCertification?.date||groundInstructorCertification?.signedAt?.slice(0,10)||datePrinted}/>) }
+        {!theoryStickers.length&&<p>Aucune formation théorique complétée.</p>}
+      </div>
+    </PrintSheet>
 
     {flightPages.map((page,pageIndex)=>{
       const pageTotals=calculateFlightTotals(page),lastPage=pageIndex===flightPages.length-1;
@@ -462,6 +452,18 @@ export function PTRPrintPage({studentId}:{studentId:string}){
   </main>;
 }
 
+function TheoryStickerBlock({sticker,instructorName,instructorLicense,instructorSignature,studentName,studentLicense,studentSignature,date}:{sticker:TheorySticker;instructorName:string;instructorLicense:string;instructorSignature:string;studentName:string;studentLicense:string;studentSignature:string;date:string}){
+  return <article className="theory-sticker">
+    <p>Il est certifié par le récapitulatif présent que l’élève a assisté à un cours théorique d’un total de <b>{sticker.total} heures</b> relevant d’une formation de {sticker.training} et que celle-ci respecte les exigences relatives aux connaissances nécessaires à la demande de la licence, tel qu’il est stipulé dans le <b><i>{sticker.regulation}</i></b> :</p>
+    <ol type="i">{sticker.subjects.map(([label,hours,suffix])=><li key={label}>{label} : <b>{hours} heures</b>{suffix&&<> {suffix}</>}</li>)}</ol>
+    <p className="theory-sticker-certification">Les inscriptions résumées sont certifiées exactes à ce jour, le <b>{date||"—"}</b>.</p>
+    <div className="theory-sticker-signatures">
+      <div><span>Nom - Instructeur</span><b>{instructorName||"—"}</b><span>Licence - Instructeur</span><b>{instructorLicense||"—"}</b><span>Signature - Instructeur</span>{signature({src:instructorSignature,alt:"Signature de l’instructeur"})}</div>
+      <img src="/branding/orizon-aviation-logo.png" alt="Logo Orizon Aviation Québec"/>
+      <div><span>Nom - élève</span><b>{studentName||"—"}</b><span>Licence - élève</span><b>{studentLicense||"—"}</b><span>Signature - élève</span>{signature({src:studentSignature,alt:"Signature de l’élève"})}</div>
+    </div>
+  </article>;
+}
 function PrintSheet({number,title,subtitle,referenceDetail,children}:{number:string;title:string;subtitle:string;referenceDetail?:string;children:React.ReactNode}){
   return <section className={`ptr-print-sheet ptr-print-sheet-${number}`}><header><div><h1>{title}</h1><p>{subtitle}</p></div><div className="print-sheet-reference"><strong>TC 26-0313 · {number}/6</strong>{referenceDetail&&<span>{referenceDetail}</span>}</div></header>{children}</section>;
 }
