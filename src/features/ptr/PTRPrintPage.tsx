@@ -151,6 +151,19 @@ export function PTRPrintPage({studentId}:{studentId:string}){
   const preparatoryGroundRows=useMemo(()=>completed.filter(item=>item.type==="Sol"),[completed]);
   const preparatoryGroundHours=useMemo(()=>preparatoryGroundRows.reduce((sum,item)=>sum+(item.groundTimeHours??duration(item.startTime,item.endTime)),0),[preparatoryGroundRows]);
   const lessonMap=useMemo(()=>new Map(lessons.map(item=>[item.id,officialLessonDefinition(item,student)])),[lessons,student]);
+  const preparatoryGroundDetails=useMemo(()=>preparatoryGroundRows.map(item=>{
+    const lesson=lessons.find(value=>value.id===item.lessonPlanId||value.lessonPlanId===item.lessonPlanId);
+    const officialLesson=lesson?officialLessonDefinition(lesson,student):undefined;
+    const lessonNumber=officialLessonNumber(officialLesson,item);
+    const reservationTitle=item.title.replace(/^Leçon\s+\d+\s*[—–-]\s*/i,"").trim();
+    const title=reservationTitle||officialLesson?.title||item.title;
+    return{
+      ...item,
+      displayTitle:`${lessonNumber?`PL${lessonNumber} — `:""}${title}`,
+      instructorName:instructors.find(value=>value.id===item.instructorId)?.name||"Instructeur",
+      hours:item.groundTimeHours??duration(item.startTime,item.endTime)
+    };
+  }),[preparatoryGroundRows,lessons,student,instructors]);
   const totals=useMemo(()=>completed.reduce((sum,item)=>{
     const elapsed=item.hobbsStart!==undefined&&item.hobbsEnd!==undefined?Math.max(0,item.hobbsEnd-item.hobbsStart):(item.airtimeMinutes||0)/60;
     const role=item.flightCrewRole||(item.type==="Solo"?"PIC":"Double");
@@ -297,7 +310,10 @@ export function PTRPrintPage({studentId}:{studentId:string}){
         {theoryRows.map(item=><tr key={item.id}><td>{item.date}</td><td><b>{item.title}</b>{item.topic&&<small>{item.topic}</small>}</td><td>{item.instructorName}</td><td>{item.attendance[studentId]||"Non consignée"}</td><td>{item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime).toFixed(1):"0.0"}</td></tr>)}
         {!theoryRows.length&&<tr><td colSpan={5}>Aucune formation théorique complétée.</td></tr>}
       </tbody><tfoot><tr><th colSpan={4}>Total des heures reconnues</th><th>{theoryHours.toFixed(1)}</th></tr></tfoot></table>
-      <table className="print-table print-ground"><thead><tr><th colSpan={4}>Leçons préparatoires au sol liées aux plans du PTR</th><th>Heures</th></tr></thead><tbody><tr><td colSpan={4}>{preparatoryGroundRows.length} activité(s) complétée(s) — détail conservé dans les plans de leçon et le registre électronique</td><td><b>{preparatoryGroundHours.toFixed(1)}</b></td></tr></tbody></table>
+      <table className="print-table print-ground"><thead><tr><th>Date</th><th>Leçon préparatoire au sol</th><th>Instructeur</th><th>Statut</th><th>Heures</th></tr></thead><tbody>
+        {preparatoryGroundDetails.map(item=><tr key={item.id}><td>{item.date}</td><td><b>{item.displayTitle}</b></td><td>{item.instructorName}</td><td>Complétée</td><td>{item.hours.toFixed(1)}</td></tr>)}
+        {!preparatoryGroundDetails.length&&<tr><td colSpan={5}>Aucune leçon préparatoire au sol complétée.</td></tr>}
+      </tbody><tfoot><tr><th colSpan={4}>Total des leçons préparatoires au sol</th><th>{preparatoryGroundHours.toFixed(1)}</th></tr></tfoot></table>
       <Certification name={fullName(student)} text="Les cours théoriques avec présence et les leçons préparatoires au sol sont consignés séparément afin d’éviter tout double comptage."/>
     </PrintSheet>
 
