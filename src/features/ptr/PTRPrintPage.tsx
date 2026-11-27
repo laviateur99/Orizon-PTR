@@ -203,17 +203,13 @@ export function PTRPrintPage({studentId}:{studentId:string}){
     const seen=new Set<string>();
     return details.filter(item=>{if(seen.has(item.officialKey))return false;seen.add(item.officialKey);return true;});
   },[preparatoryGroundRows,lessons,student,instructors,isDemoStudent]);
-  const preparatoryGroundHours=useMemo(()=>preparatoryGroundDetails.reduce((sum,item)=>sum+item.hours,0),[preparatoryGroundDetails]);
   const flightEntries=useMemo(()=>completed.filter(item=>["Double commande","Solo","Simulateur"].includes(item.type)),[completed]);
   const flightPages=useMemo(()=>chunkItems(flightEntries,22),[flightEntries]);
-  const totals=useMemo(()=>calculateFlightTotals(flightEntries),[flightEntries]);
-  const theoryHours=theoryRows.filter(item=>item.attendance[studentId]==="Présent").reduce((sum,item)=>sum+duration(item.startTime,item.endTime),0);
   const groundRegisterEntries=useMemo(()=>[
     ...theoryRows.map(item=>({id:`theory-${item.id}`,date:item.date,title:item.title,detail:item.topic,instructorName:item.instructorName,status:item.attendance[studentId]||"Non consignée",hours:item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime):0})),
     ...preparatoryGroundDetails.map(item=>({id:`ground-${item.id}`,date:item.date,title:item.displayTitle,detail:"Leçon préparatoire au sol",instructorName:item.instructorName,status:"Complétée",hours:item.hours}))
   ].sort((a,b)=>a.date.localeCompare(b.date)),[theoryRows,preparatoryGroundDetails,studentId]);
   const groundPages=useMemo(()=>chunkItems(groundRegisterEntries,18),[groundRegisterEntries]);
-  const groundGrandTotal=theoryHours+preparatoryGroundHours;
   const sortedEvaluations=useMemo(()=>evaluations.slice().sort((a,b)=>(a.date||a.signedAt).localeCompare(b.date||b.signedAt)),[evaluations]);
   const groundCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>{
     const reservation=reservations.find(value=>value.id===item.reservationId);
@@ -342,21 +338,26 @@ export function PTRPrintPage({studentId}:{studentId:string}){
     </PrintSheet>
 
     {groundPages.map((page,pageIndex)=>{
-      const pageTotal=page.reduce((sum,item)=>sum+item.hours,0),lastPage=pageIndex===groundPages.length-1;
+      const pageTotal=page.reduce((sum,item)=>sum+item.hours,0);
+      const cumulativeTotal=groundPages.slice(0,pageIndex+1).flat().reduce((sum,item)=>sum+item.hours,0);
+      const lastPage=pageIndex===groundPages.length-1;
       return <PrintSheet key={`ground-page-${pageIndex}`} number="3" title="Registre de l’instruction théorique au sol" subtitle="Ground School Instruction Record" referenceDetail={`Feuille ${pageIndex+1} de ${groundPages.length}`}>
         <table className="print-table print-ground"><thead><tr><th>Date</th><th>Sujet / Subject</th><th>Instructeur</th><th>Présence / Statut</th><th>Heures</th></tr></thead><tbody>
           {page.map(item=><tr key={item.id}><td>{item.date}</td><td><b>{item.title}</b>{item.detail&&<small>{item.detail}</small>}</td><td>{item.instructorName}</td><td>{item.status}</td><td>{item.hours.toFixed(1)}</td></tr>)}
           {!page.length&&<tr><td colSpan={5}>Aucune instruction théorique au sol complétée.</td></tr>}
         </tbody><tfoot>
           <tr><th colSpan={4}>Sous-total de cette feuille</th><th>{pageTotal.toFixed(1)}</th></tr>
-          {lastPage&&<tr className="grand-total-row"><th colSpan={4}>Grand total - instruction théorique au sol</th><th>{groundGrandTotal.toFixed(1)}</th></tr>}
+          <tr className="grand-total-row"><th colSpan={4}>{lastPage?"Grand total cumulatif":"Total cumulatif depuis le début"}</th><th>{cumulativeTotal.toFixed(1)}</th></tr>
         </tfoot></table>
-        {lastPage&&<div className="ground-instruction-certification"><SummaryCertification title="Les inscriptions sur cette page sont certifiées exactes — Instructeur" name={groundCertification?.instructorName||""} date={groundCertification?.date||groundCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundCertification?.instructorSignature||""}/></div>}
+        <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Instructeur`} name={groundCertification?.instructorName||""} date={groundCertification?.date||groundCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundCertification?.instructorSignature||""}/></div>
       </PrintSheet>;
     })}
 
     {flightPages.map((page,pageIndex)=>{
       const pageTotals=calculateFlightTotals(page),lastPage=pageIndex===flightPages.length-1;
+      const cumulativeTotals=calculateFlightTotals(flightPages.slice(0,pageIndex+1).flat());
+      const pageReservationIds=new Set(page.map(item=>item.id));
+      const pageCertification=[...sortedEvaluations].reverse().find(item=>pageReservationIds.has(item.reservationId)&&Boolean(item.instructorSignature))||summaryCertification;
       return <PrintSheet key={`flight-page-${pageIndex}`} number="4" title="Registre de l’entraînement en vol" subtitle="Flight Training Record" referenceDetail={`Feuille ${pageIndex+1} de ${flightPages.length}`}>
         <table className="print-table print-flight-detail"><thead><tr><th rowSpan={2}>Date</th><th colSpan={2}>Avion</th><th rowSpan={2}>Commandant de bord</th><th colSpan={4}>Heures d’entraînement</th><th colSpan={2}>Instruments</th><th colSpan={4}>Vol-voyage</th><th colSpan={2}>Route du vol</th></tr><tr><th>Type</th><th>Immat.</th><th>Jour<br/>Double</th><th>Jour<br/>PIC</th><th>Nuit<br/>Double</th><th>Nuit<br/>PIC</th><th>Avion</th><th>FTD/DEV</th><th>Jour<br/>Double</th><th>Jour<br/>PIC</th><th>Nuit<br/>Double</th><th>Nuit<br/>PIC</th><th>De</th><th>À</th></tr></thead><tbody>
           {page.flatMap(item=>{
@@ -365,9 +366,9 @@ export function PTRPrintPage({studentId}:{studentId:string}){
           })}
         </tbody><tfoot>
           <FlightTotalsRow label="Sous-total de cette feuille" totals={pageTotals}/>
-          {lastPage&&<FlightTotalsRow label="Grand total cumulatif" totals={totals} grand/>}
+          <FlightTotalsRow label={lastPage?"Grand total cumulatif":"Total cumulatif depuis le début"} totals={cumulativeTotals} grand/>
         </tfoot></table>
-        {lastPage&&<Certification name={fullName(student)} text="Les anciennes lignes corrigées demeurent visibles, mais seules les valeurs courantes sont comprises dans les totaux."/>}
+        <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Instructeur`} name={pageCertification?.instructorName||""} date={pageCertification?.date||pageCertification?.signedAt?.slice(0,10)||""} signatureSrc={pageCertification?.instructorSignature||""}/></div>
       </PrintSheet>;
     })}
 
@@ -410,7 +411,6 @@ function PrintSheet({number,title,subtitle,referenceDetail,children}:{number:str
 }
 function PrintField({label,value,wide=false}:{label:string;value:string;wide?:boolean}){return <div className={wide?"wide":""}><span>{label}</span><b>{value||"—"}</b></div>;}
 function Signer({title,name,licence,date,signature:src}:{title:string;name:string;licence:string;date:string;signature:string}){return <section className="print-signer"><h3>{title}</h3><div><PrintField label="Nom / Name" value={name}/><PrintField label="No de licence - classe" value={licence}/><PrintField label="Date" value={date}/></div>{signature({src,alt:title})}</section>;}
-function Certification({name,text}:{name:string;text:string}){return <div className="print-certification"><p>{text}</p><span><b>{name}</b> - Signature électronique au dossier - Date d’impression</span></div>;}
 function FlightTotalsRow({label,totals,grand=false}:{label:string;totals:FlightTotals;grand?:boolean}){
   const trainingTotal=totals.dayDual+totals.dayPic+totals.nightDual+totals.nightPic;
   return <tr className={grand?"grand-total-row":""}><th colSpan={4}><span className="training-total-summary"><span>{label}</span><b>{trainingTotal.toFixed(1)}</b></span></th><th>{totals.dayDual.toFixed(1)}</th><th>{totals.dayPic.toFixed(1)}</th><th>{totals.nightDual.toFixed(1)}</th><th>{totals.nightPic.toFixed(1)}</th><th>{totals.instrumentAircraft.toFixed(1)}</th><th>{totals.ftd.toFixed(1)}</th><th>{totals.xcDayDual.toFixed(1)}</th><th>{totals.xcDayPic.toFixed(1)}</th><th>{totals.xcNightDual.toFixed(1)}</th><th>{totals.xcNightPic.toFixed(1)}</th><th colSpan={2}></th></tr>;
