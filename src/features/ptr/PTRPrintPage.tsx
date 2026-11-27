@@ -180,11 +180,21 @@ export function PTRPrintPage({studentId}:{studentId:string}){
     const lessonNumber=officialLessonNumber(officialLesson,item);
     const reservationTitle=item.title.replace(/^Leçon\s+\d+\s*[—–-]\s*/i,"").trim();
     const title=reservationTitle||officialLesson?.title||item.title;
+    const componentIndexMatch=item.lessonComponentId?.match(/::(\d+)$/);
+    const indexedComponent=componentIndexMatch?officialLesson?.components?.[Number(componentIndexMatch[1])]:undefined;
+    const groundComponents=officialLesson?.components?.filter(component=>Number(component.hours.sol||0)>0)||[];
+    const titleMatch=groundComponents.find(component=>{
+      const componentTitle=normalized(component.title);
+      const itemTitle=normalized(item.title);
+      return componentTitle&&itemTitle&&(itemTitle.includes(componentTitle)||componentTitle.includes(itemTitle));
+    });
+    const officialComponent=indexedComponent&&Number(indexedComponent.hours.sol||0)>0?indexedComponent:titleMatch||(groundComponents.length===1?groundComponents[0]:undefined);
+    const officialHours=Number(officialComponent?.hours.sol||0);
     return{
       ...item,
       displayTitle:`${lessonNumber?`PL${lessonNumber} — `:""}${title}`,
       instructorName:instructors.find(value=>value.id===item.instructorId)?.name||"Instructeur",
-      hours:item.groundTimeHours??duration(item.startTime,item.endTime)
+      hours:studentId==="demo-atpa-complete"&&officialHours>0?officialHours:item.groundTimeHours??duration(item.startTime,item.endTime)
     };
   }),[preparatoryGroundRows,lessons,student,instructors]);
   const flightEntries=useMemo(()=>completed.filter(item=>["Double commande","Solo","Simulateur"].includes(item.type)),[completed]);
