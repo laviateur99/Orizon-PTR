@@ -389,7 +389,10 @@ export function PTRPrintPage({studentId}:{studentId:string}){
           <tr><th colSpan={4}>Sous-total de cette feuille</th><th>{pageTotal.toFixed(1)}</th></tr>
           <tr className="grand-total-row"><th colSpan={4}>{lastPage?"Grand total cumulatif":"Total cumulatif depuis le début"}</th><th>{cumulativeTotal.toFixed(1)}</th></tr>
         </tfoot></table>
-        <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Instructeur`} name={groundCertification?.instructorName||""} date={groundCertification?.date||groundCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundCertification?.instructorSignature||""}/></div>
+        <div className="record-page-certifications">
+          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Instructeur`} name={groundCertification?.instructorName||""} date={groundCertification?.date||groundCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundCertification?.instructorSignature||""}/></div>
+          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Élève`} name={fullName(student)} date={groundCertification?.date||groundCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundCertification?.studentSignature||""}/></div>
+        </div>
       </PrintSheet>;
     })}
 
@@ -408,7 +411,10 @@ export function PTRPrintPage({studentId}:{studentId:string}){
           <FlightTotalsRow label="Sous-total des heures de vol — cette feuille" totals={pageTotals}/>
           <FlightTotalsRow label={lastPage?"Grand total des heures de vol":"Total cumulatif des heures de vol"} totals={cumulativeTotals} grand/>
         </tfoot></table>
-        <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Instructeur`} name={pageCertification?.instructorName||""} date={pageCertification?.date||pageCertification?.signedAt?.slice(0,10)||""} signatureSrc={pageCertification?.instructorSignature||""}/></div>
+        <div className="record-page-certifications">
+          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Instructeur`} name={pageCertification?.instructorName||""} date={pageCertification?.date||pageCertification?.signedAt?.slice(0,10)||""} signatureSrc={pageCertification?.instructorSignature||""}/></div>
+          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Élève`} name={fullName(student)} date={pageCertification?.date||pageCertification?.signedAt?.slice(0,10)||""} signatureSrc={pageCertification?.studentSignature||""}/></div>
+        </div>
       </PrintSheet>;
     })}
 
