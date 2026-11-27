@@ -85,7 +85,7 @@ const calculateFlightTotals=(items:ReservationOption[])=>items.reduce((sum,item)
   }
   if(item.type==="Simulateur"){
     const simulatorHours=item.ftdHours??item.groundTimeHours??duration(item.startTime,item.endTime);
-    sum.dayDual+=simulatorHours;sum.ftd+=simulatorHours;
+    sum.ftd+=simulatorHours;
   }
   return sum;
 },emptyFlightTotals());
@@ -235,7 +235,7 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       const key=`${lessonNumber||item.lessonPlanId}::${componentIndex}`;
       if(seen.has(key))return[];
       seen.add(key);
-      if(dev>0)return[{...item,type:"Simulateur",flightCrewRole:"Double" as const,dayHours:dev,nightHours:0,instrumentAircraftHours:0,ftdHours:dev,groundTimeHours:dev,crossCountryDayHours:0,crossCountryNightHours:0,routeFrom:"",routeTo:""}];
+      if(dev>0)return[{...item,type:"Simulateur",flightCrewRole:"Double" as const,dayHours:0,nightHours:0,instrumentAircraftHours:0,ftdHours:dev,groundTimeHours:dev,crossCountryDayHours:0,crossCountryNightHours:0,routeFrom:"",routeTo:""}];
       const role=solo>0?"PIC" as const:"Double" as const;
       const currentDay=Number(item.dayHours||0),currentNight=Number(item.nightHours||0),currentTotal=currentDay+currentNight;
       const night=currentTotal>0?Math.round(currentNight/currentTotal*flight*10)/10:0;
@@ -452,8 +452,7 @@ function PrintSheet({number,title,subtitle,referenceDetail,children}:{number:str
 function PrintField({label,value,wide=false}:{label:string;value:string;wide?:boolean}){return <div className={wide?"wide":""}><span>{label}</span><b>{value||"—"}</b></div>;}
 function Signer({title,name,licence,date,signature:src}:{title:string;name:string;licence:string;date:string;signature:string}){return <section className="print-signer"><h3>{title}</h3><div><PrintField label="Nom / Name" value={name}/><PrintField label="No de licence - classe" value={licence}/><PrintField label="Date" value={date}/></div>{signature({src,alt:title})}</section>;}
 function FlightTotalsRow({label,totals,grand=false}:{label:string;totals:FlightTotals;grand?:boolean}){
-  const trainingIncludingDev=totals.dayDual+totals.dayPic+totals.nightDual+totals.nightPic;
-  const flightTotal=Math.max(0,trainingIncludingDev-totals.ftd);
+  const flightTotal=totals.dayDual+totals.dayPic+totals.nightDual+totals.nightPic;
   return <tr className={grand?"grand-total-row":""}><th colSpan={4}><span className="training-total-summary"><span>{label}</span><b>{flightTotal.toFixed(1)}</b></span></th><th>{totals.dayDual.toFixed(1)}</th><th>{totals.dayPic.toFixed(1)}</th><th>{totals.nightDual.toFixed(1)}</th><th>{totals.nightPic.toFixed(1)}</th><th>{totals.instrumentAircraft.toFixed(1)}</th><th>{totals.ftd.toFixed(1)}</th><th>{totals.xcDayDual.toFixed(1)}</th><th>{totals.xcDayPic.toFixed(1)}</th><th>{totals.xcNightDual.toFixed(1)}</th><th>{totals.xcNightPic.toFixed(1)}</th><th colSpan={2}></th></tr>;
 }
 function SummaryCertification({title,name,date,signatureSrc}:{title:string;name:string;date:string;signatureSrc:string}){return <section><p>{title}</p><div><span>Nom / Name<b>{name||"—"}</b></span><span>Signature{signature({src:signatureSrc,alt:title})}</span><span>Date<b>{date||"—"}</b></span></div></section>;}
