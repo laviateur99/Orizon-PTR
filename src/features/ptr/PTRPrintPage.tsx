@@ -192,6 +192,13 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
   const preparatoryGroundRows=useMemo(()=>completed.filter(item=>item.type==="Sol"),[completed]);
   const lessonMap=useMemo(()=>new Map(lessons.map(item=>[item.id,officialLessonDefinition(item,student)])),[lessons,student]);
   const isDemoStudent=studentId.startsWith("demo-")||normalized(fullName(student)).includes("demonstration");
+  const previousStageSummary=useMemo(()=>{
+    if(isDemoStudent){
+      return ATPA_PROGRAM.lessons.filter(item=>item.number<=38).flatMap(item=>item.components).reduce((sum,component)=>({flight:sum.flight+Number(component.hours.doubleCommande||0)+Number(component.hours.solo||0),ftd:sum.ftd+Number(component.hours.dev||0)}),{flight:0,ftd:0});
+    }
+    const totals=calculateFlightTotals(previousStageCompleted);
+    return{flight:totals.dayDual+totals.dayPic+totals.nightDual+totals.nightPic,ftd:totals.ftd};
+  },[isDemoStudent,previousStageCompleted]);
   const preparatoryGroundDetails=useMemo(()=>{
     const details=preparatoryGroundRows.map(item=>{
     const lesson=lessons.find(value=>value.id===item.lessonPlanId||value.lessonPlanId===item.lessonPlanId);
@@ -414,7 +421,7 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
     {stage==="CPL"&&<PrintSheet number="2" title="Expérience antérieure reconnue" subtitle="Previous PPL Training Carried Forward">
       <div className="print-title-band">Report de l’étape PPL</div>
       <p className="print-note">Les inscriptions détaillées des leçons 1 à 38 sont conservées dans le PTR PPL déjà constitué. Elles ne sont pas répétées dans le présent PTR CPL.</p>
-      <table className="print-table"><thead><tr><th>Étape antérieure</th><th>Heures de vol</th><th>FTD / DEV</th><th>Portée</th></tr></thead><tbody><tr><td>Formation PPL — PL1 à PL38</td><td>{(calculateFlightTotals(previousStageCompleted).dayDual+calculateFlightTotals(previousStageCompleted).dayPic+calculateFlightTotals(previousStageCompleted).nightDual+calculateFlightTotals(previousStageCompleted).nightPic).toFixed(1)}</td><td>{calculateFlightTotals(previousStageCompleted).ftd.toFixed(1)}</td><td>Report seulement — détails au PTR PPL</td></tr></tbody></table>
+      <table className="print-table"><thead><tr><th>Étape antérieure</th><th>Heures de vol</th><th>FTD / DEV</th><th>Portée</th></tr></thead><tbody><tr><td>Formation PPL — PL1 à PL38</td><td>{previousStageSummary.flight.toFixed(1)}</td><td>{previousStageSummary.ftd.toFixed(1)}</td><td>Report seulement — détails au PTR PPL</td></tr></tbody></table>
     </PrintSheet>}
 
     <PrintSheet number="3" title="Sommaire de la formation théorique" subtitle="Ground School Training Summary" referenceDetail={`${theoryStickers.length} attestation(s)`}>
