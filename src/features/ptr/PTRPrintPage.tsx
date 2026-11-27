@@ -424,12 +424,16 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
       <table className="print-table"><thead><tr><th>Étape antérieure</th><th>Heures de vol</th><th>FTD / DEV</th><th>Portée</th></tr></thead><tbody><tr><td>Formation PPL — PL1 à PL38</td><td>{previousStageSummary.flight.toFixed(1)}</td><td>{previousStageSummary.ftd.toFixed(1)}</td><td>Report seulement — détails au PTR PPL</td></tr></tbody></table>
     </PrintSheet>}
 
-    <PrintSheet number="3" title="Sommaire de la formation théorique" subtitle="Ground School Training Summary" referenceDetail={`${theoryStickers.length} attestation(s)`}>
-      <div className={`theory-sticker-sheet ${theoryStickers.length===1?"single":""}`}>
-        {theoryStickers.map(sticker=><TheoryStickerBlock key={sticker.id} sticker={sticker} instructorName={groundInstructorCertification?.instructorName||""} instructorLicense={recommendation?.recommendingInstructorLicense||""} instructorSignature={groundInstructorCertification?.instructorSignature||""} studentName={fullName(student)} studentLicense={candidateLicense} studentSignature={groundStudentCertification?.studentSignature||""} date={groundInstructorCertification?.date||groundInstructorCertification?.signedAt?.slice(0,10)||datePrinted}/>) }
-        {!theoryStickers.length&&<p>{stage==="LOISIR"?"Les présences de formation théorique pertinentes sont consignées au dossier. Aucune attestation de licence PPL n’est appliquée au PTR loisir.":"Aucune formation théorique complétée."}</p>}
-      </div>
-    </PrintSheet>
+    {theoryStickers.length?theoryStickers.map((sticker,index)=>{
+      const theoryStage=sticker.id===SESSION_ONE_STICKER.id||sticker.id===PPL_MODULAR_STICKER.id?"PPL":"CPL";
+      return <PrintSheet key={sticker.id} number="3" title={`Sommaire de la formation théorique — ${theoryStage}`} subtitle="Ground School Training Summary" referenceDetail={`Attestation ${index+1} de ${theoryStickers.length}`}>
+        <div className="theory-sticker-sheet single">
+          <TheoryStickerBlock sticker={sticker} instructorName={groundInstructorCertification?.instructorName||""} instructorLicense={recommendation?.recommendingInstructorLicense||""} instructorSignature={groundInstructorCertification?.instructorSignature||""} studentName={fullName(student)} studentLicense={candidateLicense} studentSignature={groundStudentCertification?.studentSignature||""} date={groundInstructorCertification?.date||groundInstructorCertification?.signedAt?.slice(0,10)||datePrinted}/>
+        </div>
+      </PrintSheet>;
+    }):<PrintSheet number="3" title="Sommaire de la formation théorique" subtitle="Ground School Training Summary" referenceDetail="Aucune attestation">
+      <div className="theory-sticker-sheet single"><p>{stage==="LOISIR"?"Les présences de formation théorique pertinentes sont consignées au dossier. Aucune attestation de licence PPL n’est appliquée au PTR loisir.":"Aucune formation théorique complétée."}</p></div>
+    </PrintSheet>}
 
     {flightPages.map((page,pageIndex)=>{
       const pageTotals=calculateFlightTotals(page),lastPage=pageIndex===flightPages.length-1;
