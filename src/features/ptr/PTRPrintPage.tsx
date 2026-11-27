@@ -444,10 +444,6 @@ export function PTRPrintPage({studentId}:{studentId:string}){
         {Array.from({length:Math.max(0,8-sortedEvaluations.length)},(_,row)=><tr className="exercise-empty-row" key={`empty-${row}`}><td></td><td></td><td></td>{exerciseColumns.map((column,index)=><td key={`${column.number}-${index}`}></td>)}</tr>)}
       </tbody></table>
       <div className="summary-code-legend"><strong>Légende</strong><span><b>F</b> Familiarisation / démonstration</span><span><b>P</b> Instruction préparatoire au sol</span><span><b>D</b> Démonstration et pratique</span><span><b>S</b> Exercice en solo</span><span><b>R</b> Révision</span></div>
-      <div className="exercise-summary-certifications">
-        <SummaryCertification title="Les inscriptions sur cette page sont certifiées exactes - Chef-instructeur ou représentant" name={latestInstructorCertification?.instructorName||""} date={latestInstructorCertification?.date||latestInstructorCertification?.signedAt?.slice(0,10)||""} signatureSrc={latestInstructorCertification?.instructorSignature||""}/>
-        <SummaryCertification title="Les inscriptions sur cette page sont certifiées exactes - Élève" name={fullName(student)} date={latestStudentCertification?.date||latestStudentCertification?.signedAt?.slice(0,10)||""} signatureSrc={latestStudentCertification?.studentSignature||""}/>
-      </div>
     </PrintSheet>
 
     <PrintSheet number="6" title="Commentaires et signatures" subtitle="Instructor's and Student's Respective Comments - Signatures">
