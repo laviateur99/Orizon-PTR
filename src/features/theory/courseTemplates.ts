@@ -127,14 +127,14 @@ export const AEC_AUT26_THEORY_TEMPLATES:TheoryCourseTemplate[]=[
     ["Préparation à la licence de pilote de ligne",3,22],
     ["Sommatif SARON Orizon 1",3],
     ["Synthèse SAMRA Orizon 1",3],
-    ["Préparation à la licence de pilote de ligne - simulateur BE20 en équipe de 2",15],
+    ["Préparation à la licence de pilote de ligne - simulateur BE20 en équipe de 2",3,5],
   ])},
   {id:"aec-airline-profile",courseNumbers:["280-E08-ME"],title:"Profil du pilote de ligne",durationHours:75,sessions:courseSessions("profile",[
     ["Préparation au B737 - conscience situationnelle",6],
     ["Profil du pilote de ligne",6,3],
     ["CV et entrevue",3],
     ["Examen sommatif E08 et correction",3],
-    ["Profil du pilote de ligne - simulateur B737 en équipe de 2 (théorie)",15],
-    ["Profil du pilote de ligne - simulateur B737 en équipe de 2 (laboratoire)",30],
+    ["Profil du pilote de ligne - simulateur B737 en équipe de 2 (théorie)",3,5],
+    ["Profil du pilote de ligne - simulateur B737 en équipe de 2 (laboratoire)",3,10],
   ])},
 ];
