@@ -48,7 +48,7 @@ export async function saveTheorySession(value:TheorySession){
   const event:SchedulerEvent={
     id:`theory-${value.id}`,theoreticalSessionId:value.id,date:value.date,resourceId:value.instructorId,
     instructorId:value.instructorId,roomId:value.roomId||undefined,participantStudentIds:value.studentIds,participantStudentNames:value.studentNames,theoryAttendance:value.attendance,
-    type:"Sol",startMinutes:minutes(value.startTime),endMinutes:minutes(value.endTime),
+    type:"Cours théorique",reservationType:"Ground",startMinutes:minutes(value.startTime),endMinutes:minutes(value.endTime),
     title:`Théorie — ${value.title}`,notes:[value.topic,value.cohortName,value.notes].filter(Boolean).join(" · "),
     groundTimeHours:value.status==="Complétée"?Math.round((minutes(value.endTime)-minutes(value.startTime))/6)/10:undefined,
     status:value.status==="Complétée"?"Complété":value.status==="Annulée"?"Annulé":"Planifié"
