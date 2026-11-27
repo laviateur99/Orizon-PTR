@@ -204,7 +204,7 @@ export function PTRPrintPage({studentId}:{studentId:string}){
     return details.filter(item=>{if(seen.has(item.officialKey))return false;seen.add(item.officialKey);return true;});
   },[preparatoryGroundRows,lessons,student,instructors,isDemoStudent]);
   const flightEntries=useMemo(()=>{
-    const entries=completed.filter(item=>["Double commande","Solo","Simulateur"].includes(item.type));
+    const entries=isDemoStudent?completed:completed.filter(item=>["Double commande","Solo","Simulateur"].includes(item.type));
     if(!isDemoStudent)return entries;
     const seen=new Set<string>();
     return entries.flatMap(item=>{
