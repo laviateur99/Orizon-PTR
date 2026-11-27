@@ -183,6 +183,10 @@ export function PTRPrintPage({studentId}:{studentId:string}){
   },{dayDual:0,dayPic:0,nightDual:0,nightPic:0,instrumentAircraft:0,ftd:0,xcDayDual:0,xcDayPic:0,xcNightDual:0,xcNightPic:0}),[completed]);
   const theoryHours=theoryRows.filter(item=>item.attendance[studentId]==="Présent").reduce((sum,item)=>sum+duration(item.startTime,item.endTime),0);
   const sortedEvaluations=useMemo(()=>evaluations.slice().sort((a,b)=>(a.date||a.signedAt).localeCompare(b.date||b.signedAt)),[evaluations]);
+  const groundCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>{
+    const reservation=reservations.find(value=>value.id===item.reservationId);
+    return (item.evaluationType==="ground"||reservation?.type==="Sol")&&Boolean(item.instructorSignature);
+  }),[sortedEvaluations,reservations]);
   const summaryCertification=[...sortedEvaluations].reverse().find(item=>item.instructorSignature||item.studentSignature);
   const datePrinted=new Intl.DateTimeFormat("fr-CA",{dateStyle:"long"}).format(new Date());
   const candidateLicense=useMemo(()=>{
@@ -314,7 +318,14 @@ export function PTRPrintPage({studentId}:{studentId:string}){
         {preparatoryGroundDetails.map(item=><tr key={item.id}><td>{item.date}</td><td><b>{item.displayTitle}</b></td><td>{item.instructorName}</td><td>Complétée</td><td>{item.hours.toFixed(1)}</td></tr>)}
         {!preparatoryGroundDetails.length&&<tr><td colSpan={5}>Aucune leçon préparatoire au sol complétée.</td></tr>}
       </tbody><tfoot><tr><th colSpan={4}>Total des leçons préparatoires au sol</th><th>{preparatoryGroundHours.toFixed(1)}</th></tr></tfoot></table>
-      <Certification name={fullName(student)} text="Les cours théoriques avec présence et les leçons préparatoires au sol sont consignés séparément afin d’éviter tout double comptage."/>
+      <div className="ground-instruction-certification">
+        <SummaryCertification
+          title="Les inscriptions sur cette page sont certifiées exactes — Instructeur"
+          name={groundCertification?.instructorName||""}
+          date={groundCertification?.date||groundCertification?.signedAt?.slice(0,10)||""}
+          signatureSrc={groundCertification?.instructorSignature||""}
+        />
+      </div>
     </PrintSheet>
 
     <PrintSheet number="4" title="Registre de l’entraînement en vol" subtitle="Flight Training Record">
