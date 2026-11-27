@@ -24,7 +24,7 @@ import { simulatorAssignmentForLesson, simulatorTypeForTcId } from "@/features/p
 type ScoreKey = "pilotage" | "technical" | "situationalAwareness" | "flightManagement" | "safetyMargins";
 type LessonComponent = NonNullable<PTRLesson["components"]>[number];
 const CUMULATIVE_SOLO_LESSONS=new Set([50,51,52]);
-const isGroundModality = (value: string) => /sol|théorie|ground|briefing/i.test(value);
+const isGroundModality = (value: string) => /\bsol\b|théorie|ground|briefing/i.test(value);
 const planLessonNumber=(value:string)=>value.match(/-L(\d+)(?:-|$)/)?.[1]||"";
 const timeMinutes=(value:string)=>{const match=value.match(/^(\d{1,2}):(\d{2})$/);return match?Number(match[1])*60+Number(match[2]):undefined};
 const activityType=(value:string):PTRLessonHistory["activityType"]=>value==="Sol"?"Sol":value==="Simulateur"?"Simulateur":"Vol";

@@ -155,7 +155,7 @@ async function normalizeCompletedDemoFlightHours() {
       if(!resolved)return;
       const {lesson,component}=resolved;
       const modality=String(component.modality||"");
-      const isGround=/sol|théorie/i.test(modality);
+      const isGround=/\bsol\b|théorie/i.test(modality);
       const isSimulator=/simulateur|dev|ftd/i.test(modality)||Number(component.hours.dev||0)>0;
       const isSolo=/solo/i.test(modality);
       const assignment=isSimulator?simulatorAssignmentForLesson(`P${lesson.phase}-L${lesson.number}`,String(component.number||""),`Leçon ${lesson.number}`):undefined;
@@ -354,7 +354,7 @@ export async function completeFinishedTrainingDemo(instructor: { id: string; nam
       lastEvaluationId = evaluationId;
       const date = isoDateBetween(componentPosition++, componentTotal);
       const modality = String(component.modality || "Double commande");
-      const isGround = /sol|théorie/i.test(modality);
+      const isGround = /\bsol\b|théorie/i.test(modality);
       const isSimulator = /simulateur|dev|ftd/i.test(modality) || Number(component.hours.dev || 0) > 0;
       const isSolo = /solo/i.test(modality);
       const duration = Math.max(0.5, Number(component.hours.sol || component.hours.dev || component.hours.doubleCommande || component.hours.solo || 1));

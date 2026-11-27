@@ -206,6 +206,7 @@ export function PTRPrintPage({studentId}:{studentId:string}){
   const flightEntries=useMemo(()=>{
     const entries=isDemoStudent?completed:completed.filter(item=>["Double commande","Solo","Simulateur"].includes(item.type));
     if(!isDemoStudent)return entries;
+    const demoAircraftId=aircraft.find(item=>item.registration==="C-FFMQ")?.id||aircraft[0]?.id||"";
     const seen=new Set<string>();
     return entries.flatMap(item=>{
       const canonicalIdMatch=item.id.match(/^demo-complete-(\d{3})-(\d+)$/);
@@ -241,9 +242,9 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       const night=currentTotal>0?Math.round(currentNight/currentTotal*flight*10)/10:0;
       const day=Math.round((flight-night)*10)/10;
       const scale=(value:number|undefined)=>currentTotal>0?Math.round(Number(value||0)/currentTotal*flight*10)/10:0;
-      return[{...item,type:role==="PIC"?"Solo":"Double commande",flightCrewRole:role,dayHours:day,nightHours:night,ftdHours:0,instrumentAircraftHours:scale(item.instrumentAircraftHours),crossCountryDayHours:scale(item.crossCountryDayHours),crossCountryNightHours:scale(item.crossCountryNightHours)}];
+      return[{...item,aircraftId:item.aircraftId||demoAircraftId,type:role==="PIC"?"Solo":"Double commande",flightCrewRole:role,dayHours:day,nightHours:night,ftdHours:0,instrumentAircraftHours:scale(item.instrumentAircraftHours),crossCountryDayHours:scale(item.crossCountryDayHours),crossCountryNightHours:scale(item.crossCountryNightHours)}];
     });
-  },[completed,isDemoStudent]);
+  },[completed,isDemoStudent,aircraft]);
   const flightPages=useMemo(()=>chunkItems(flightEntries,16),[flightEntries]);
   const groundRegisterEntries=useMemo(()=>[
     ...theoryRows.map(item=>({id:`theory-${item.id}`,date:item.date,title:item.title,detail:item.topic,instructorName:item.instructorName,status:item.attendance[studentId]||"Non consignée",hours:item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime):0})),

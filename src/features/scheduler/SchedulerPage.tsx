@@ -80,7 +80,7 @@ const CUMULATIVE_SOLO_LESSONS = new Set([50, 51, 52]);
 const componentActivityType = (modality: string): ActivityType =>
   /solo/i.test(modality)
     ? "Solo"
-    : /sol|théorie|ground|briefing/i.test(modality)
+    : /\bsol\b|théorie|ground|briefing/i.test(modality)
       ? "Sol"
       : /dev|simulateur/i.test(modality)
         ? "Simulateur"
