@@ -274,12 +274,12 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
   const theoryStickers=useMemo(()=>{
     const present=theoryRows.filter(item=>item.attendance[studentId]==="Présent"),program=normalized(`${student?.program||""} ${student?.programType||""} ${student?.trainingProgramName||""}`);
     if(!present.length)return[];
-    const integrated=/integre|atp/.test(program),professional=/cpl|professionnel/.test(program),advanced=present.some(item=>!["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""));
+    const integrated=/integre|atp/.test(program),professional=/cpl|professionnel/.test(program);
     if(stage==="LOISIR")return[];
     if(stage==="PPL")return[integrated?SESSION_ONE_STICKER:PPL_MODULAR_STICKER];
     if(stage==="CPL")return[integrated?(/atp/.test(program)?ATP_STICKER:CPL_INTEGRATED_STICKER):CPL_MODULAR_STICKER];
-    if(integrated&&/atp/.test(program))return advanced?[SESSION_ONE_STICKER,ATP_STICKER]:[SESSION_ONE_STICKER];
-    if(integrated)return advanced?[SESSION_ONE_STICKER,CPL_INTEGRATED_STICKER]:[SESSION_ONE_STICKER];
+    if(integrated&&/atp/.test(program))return[SESSION_ONE_STICKER,ATP_STICKER];
+    if(integrated)return[SESSION_ONE_STICKER,CPL_INTEGRATED_STICKER];
     return[professional?CPL_MODULAR_STICKER:PPL_MODULAR_STICKER];
   },[theoryRows,studentId,student,stage]);
   const sortedEvaluations=useMemo(()=>evaluations.filter(item=>{
