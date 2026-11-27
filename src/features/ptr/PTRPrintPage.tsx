@@ -172,9 +172,10 @@ export function PTRPrintPage({studentId}:{studentId:string}){
   const completed=useMemo(()=>reservations.filter(item=>item.status==="Complété").sort((a,b)=>a.date.localeCompare(b.date)),[reservations]);
   const theoryRows=useMemo(()=>theory.filter(item=>item.status==="Complétée").sort((a,b)=>a.date.localeCompare(b.date)),[theory]);
   const preparatoryGroundRows=useMemo(()=>completed.filter(item=>item.type==="Sol"),[completed]);
-  const preparatoryGroundHours=useMemo(()=>preparatoryGroundRows.reduce((sum,item)=>sum+(item.groundTimeHours??duration(item.startTime,item.endTime)),0),[preparatoryGroundRows]);
   const lessonMap=useMemo(()=>new Map(lessons.map(item=>[item.id,officialLessonDefinition(item,student)])),[lessons,student]);
-  const preparatoryGroundDetails=useMemo(()=>preparatoryGroundRows.map(item=>{
+  const isDemoStudent=studentId.startsWith("demo-")||normalized(fullName(student)).includes("demonstration");
+  const preparatoryGroundDetails=useMemo(()=>{
+    const details=preparatoryGroundRows.map(item=>{
     const lesson=lessons.find(value=>value.id===item.lessonPlanId||value.lessonPlanId===item.lessonPlanId);
     const officialLesson=lesson?officialLessonDefinition(lesson,student):undefined;
     const lessonNumber=officialLessonNumber(officialLesson,item);
@@ -193,10 +194,16 @@ export function PTRPrintPage({studentId}:{studentId:string}){
     return{
       ...item,
       displayTitle:`${lessonNumber?`PL${lessonNumber} — `:""}${title}`,
+      officialKey:`${lessonNumber||item.lessonPlanId}::${normalized(officialComponent?.title||title)}`,
       instructorName:instructors.find(value=>value.id===item.instructorId)?.name||"Instructeur",
-      hours:studentId==="demo-atpa-complete"&&officialHours>0?officialHours:item.groundTimeHours??duration(item.startTime,item.endTime)
+      hours:isDemoStudent&&officialHours>0?officialHours:item.groundTimeHours??duration(item.startTime,item.endTime)
     };
-  }),[preparatoryGroundRows,lessons,student,instructors]);
+    });
+    if(!isDemoStudent)return details;
+    const seen=new Set<string>();
+    return details.filter(item=>{if(seen.has(item.officialKey))return false;seen.add(item.officialKey);return true;});
+  },[preparatoryGroundRows,lessons,student,instructors,isDemoStudent]);
+  const preparatoryGroundHours=useMemo(()=>preparatoryGroundDetails.reduce((sum,item)=>sum+item.hours,0),[preparatoryGroundDetails]);
   const flightEntries=useMemo(()=>completed.filter(item=>["Double commande","Solo","Simulateur"].includes(item.type)),[completed]);
   const flightPages=useMemo(()=>chunkItems(flightEntries,22),[flightEntries]);
   const totals=useMemo(()=>calculateFlightTotals(flightEntries),[flightEntries]);
