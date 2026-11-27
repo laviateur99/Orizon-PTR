@@ -94,6 +94,7 @@ const calculateFlightTotals=(items:ReservationOption[])=>items.reduce((sum,item)
 // une image dans ce second cas, donc à afficher comme texte plutôt que dans une balise <img>.
 const signature=({src,alt}:{src:string;alt:string})=>!src?<span className="print-empty">Non signée</span>:src.startsWith("data:image")?<img className="print-signature" src={src} alt={alt}/>:<span className="print-signature-text">{src}</span>;
 const normalized=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const isPreparatoryTheory=(session:TheorySession)=>session.courseTemplateId==="aec-ppl-preparatory"||normalized(session.program).includes("lecons preparatoires");
 const officialLessonNumber=(lesson:PTRLesson|undefined,reservation:ReservationOption|undefined)=>{
   const stored=lesson?.lessonNumber?.trim()||"";
   const technicalSource=lesson?.lessonPlanId||reservation?.lessonPlanId||stored;
@@ -246,11 +247,15 @@ export function PTRPrintPage({studentId}:{studentId:string}){
     });
   },[completed,isDemoStudent,aircraft]);
   const flightPages=useMemo(()=>chunkItems(flightEntries,16),[flightEntries]);
-  const groundRegisterEntries=useMemo(()=>[
-    ...theoryRows.map(item=>({id:`theory-${item.id}`,date:item.date,title:item.title,detail:item.topic,instructorName:item.instructorName,status:item.attendance[studentId]||"Non consignée",hours:item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime):0})),
+  const theoryRegisterEntries=useMemo(()=>theoryRows.filter(item=>!isPreparatoryTheory(item)).map(item=>({id:`theory-${item.id}`,date:item.date,title:item.title,detail:item.topic,instructorName:item.instructorName,status:item.attendance[studentId]||"Non consignée",hours:item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime):0})).sort((a,b)=>a.date.localeCompare(b.date)),[theoryRows,studentId]);
+  const preparatoryRegisterEntries=useMemo(()=>[
+    ...theoryRows.filter(isPreparatoryTheory).map(item=>({id:`theory-${item.id}`,date:item.date,title:item.title,detail:item.topic,instructorName:item.instructorName,status:item.attendance[studentId]||"Non consignée",hours:item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime):0})),
     ...preparatoryGroundDetails.map(item=>({id:`ground-${item.id}`,date:item.date,title:item.displayTitle,detail:"Leçon préparatoire au sol",instructorName:item.instructorName,status:"Complétée",hours:item.hours}))
   ].sort((a,b)=>a.date.localeCompare(b.date)),[theoryRows,preparatoryGroundDetails,studentId]);
-  const groundPages=useMemo(()=>chunkItems(groundRegisterEntries,14),[groundRegisterEntries]);
+  const groundSections=useMemo(()=>[
+    {key:"theory",title:"Registre de l’instruction théorique au sol",subtitle:"Ground School Instruction Record",entries:theoryRegisterEntries},
+    {key:"preparatory",title:"Registre des leçons préparatoires",subtitle:"Preparatory Ground Instruction Record",entries:preparatoryRegisterEntries}
+  ],[theoryRegisterEntries,preparatoryRegisterEntries]);
   const sortedEvaluations=useMemo(()=>evaluations.slice().sort((a,b)=>(a.date||a.signedAt).localeCompare(b.date||b.signedAt)),[evaluations]);
   const latestInstructorCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>Boolean(item.instructorSignature)),[sortedEvaluations]);
   const latestStudentCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>Boolean(item.studentSignature)),[sortedEvaluations]);
@@ -383,11 +388,13 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       </div>
     </PrintSheet>
 
-    {groundPages.map((page,pageIndex)=>{
+    {groundSections.flatMap((section,sectionIndex)=>{
+      const pages=chunkItems(section.entries,14);
+      return pages.map((page,pageIndex)=>{
       const pageTotal=page.reduce((sum,item)=>sum+item.hours,0);
-      const cumulativeTotal=groundPages.slice(0,pageIndex+1).flat().reduce((sum,item)=>sum+item.hours,0);
-      const lastPage=pageIndex===groundPages.length-1;
-      return <PrintSheet key={`ground-page-${pageIndex}`} number="3" title="Registre de l’instruction théorique au sol" subtitle="Ground School Instruction Record" referenceDetail={`Feuille ${pageIndex+1} de ${groundPages.length}`}>
+      const cumulativeTotal=pages.slice(0,pageIndex+1).flat().reduce((sum,item)=>sum+item.hours,0);
+      const lastPage=pageIndex===pages.length-1;
+      return <PrintSheet key={`${section.key}-page-${pageIndex}`} number={sectionIndex===0?"3A":"3B"} title={section.title} subtitle={section.subtitle} referenceDetail={`Feuille ${pageIndex+1} de ${pages.length}`}>
         <table className="print-table print-ground"><thead><tr><th>Date</th><th>Sujet / Subject</th><th>Instructeur</th><th>Présence / Statut</th><th>Heures</th></tr></thead><tbody>
           {page.map(item=><tr key={item.id}><td>{item.date}</td><td><b>{item.title}</b>{item.detail&&<small>{item.detail}</small>}</td><td>{item.instructorName}</td><td>{item.status}</td><td>{item.hours.toFixed(1)}</td></tr>)}
           {!page.length&&<tr><td colSpan={5}>Aucune instruction théorique au sol complétée.</td></tr>}
@@ -400,7 +407,7 @@ export function PTRPrintPage({studentId}:{studentId:string}){
           <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Élève`} name={fullName(student)} date={groundStudentCertification?.date||groundStudentCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundStudentCertification?.studentSignature||""}/></div>
         </div>
       </PrintSheet>;
-    })}
+    });})}
 
     {flightPages.map((page,pageIndex)=>{
       const pageTotals=calculateFlightTotals(page),lastPage=pageIndex===flightPages.length-1;
