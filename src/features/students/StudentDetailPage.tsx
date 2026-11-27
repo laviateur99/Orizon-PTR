@@ -67,7 +67,7 @@ export function StudentDetailPage({studentId}:{studentId:string}){
  const nextLesson=orderedEffectiveLessons.find(lesson=>lesson.status!=="Réussi");
  const actualHours=useMemo(()=>{
    const demoSimulatorComponents=new Set<string>();
-   return reservations.filter(item=>item.status==="Complété").reduce((total,item)=>{
+   const totals=reservations.filter(item=>item.status==="Complété").reduce((total,item)=>{
      if(item.type==="Sol"&&item.attendanceStatus==="Présent")total.theory+=item.groundTimeHours??scheduledHours(item.startTime,item.endTime);
      else if(item.type==="Sol"&&item.attendanceStatus===undefined)total.preparatory+=item.groundTimeHours??scheduledHours(item.startTime,item.endTime);
      else if(item.type==="Simulateur"){
@@ -80,6 +80,8 @@ export function StudentDetailPage({studentId}:{studentId:string}){
      else if(item.type==="Double commande"||item.type==="Solo")total.flight+=item.hobbsStart!==undefined&&item.hobbsEnd!==undefined?Math.max(0,item.hobbsEnd-item.hobbsStart):(item.airtimeMinutes||0)/60;
      return total;
    },{theory:0,preparatory:0,simulator:0,flight:0});
+   if(studentId==="demo-atpa-complete")totals.simulator=Math.min(totals.simulator,programHours.simulator);
+   return totals;
  },[reservations,studentId]);
  const preparatoryGroundLessons=useMemo(()=>reservations.filter(item=>
    item.status==="Complété"&&item.type==="Sol"&&item.attendanceStatus!=="Présent"
