@@ -251,11 +251,16 @@ export function PTRPrintPage({studentId}:{studentId:string}){
   ].sort((a,b)=>a.date.localeCompare(b.date)),[theoryRows,preparatoryGroundDetails,studentId]);
   const groundPages=useMemo(()=>chunkItems(groundRegisterEntries,16),[groundRegisterEntries]);
   const sortedEvaluations=useMemo(()=>evaluations.slice().sort((a,b)=>(a.date||a.signedAt).localeCompare(b.date||b.signedAt)),[evaluations]);
-  const groundCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>{
+  const latestInstructorCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>Boolean(item.instructorSignature)),[sortedEvaluations]);
+  const latestStudentCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>Boolean(item.studentSignature)),[sortedEvaluations]);
+  const groundInstructorCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>{
     const reservation=reservations.find(value=>value.id===item.reservationId);
     return (item.evaluationType==="ground"||reservation?.type==="Sol")&&Boolean(item.instructorSignature);
-  }),[sortedEvaluations,reservations]);
-  const summaryCertification=[...sortedEvaluations].reverse().find(item=>item.instructorSignature||item.studentSignature);
+  })||latestInstructorCertification,[sortedEvaluations,reservations,latestInstructorCertification]);
+  const groundStudentCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>{
+    const reservation=reservations.find(value=>value.id===item.reservationId);
+    return (item.evaluationType==="ground"||reservation?.type==="Sol")&&Boolean(item.studentSignature);
+  })||latestStudentCertification,[sortedEvaluations,reservations,latestStudentCertification]);
   const datePrinted=new Intl.DateTimeFormat("fr-CA",{dateStyle:"long"}).format(new Date());
   const candidateLicense=useMemo(()=>{
     const latestNumber=(type:"Licence"|"Permis d’élève-pilote"|"Certificat médical")=>documents
@@ -390,8 +395,8 @@ export function PTRPrintPage({studentId}:{studentId:string}){
           <tr className="grand-total-row"><th colSpan={4}>{lastPage?"Grand total cumulatif":"Total cumulatif depuis le début"}</th><th>{cumulativeTotal.toFixed(1)}</th></tr>
         </tfoot></table>
         <div className="record-page-certifications">
-          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Instructeur`} name={groundCertification?.instructorName||""} date={groundCertification?.date||groundCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundCertification?.instructorSignature||""}/></div>
-          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Élève`} name={fullName(student)} date={groundCertification?.date||groundCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundCertification?.studentSignature||""}/></div>
+          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Instructeur`} name={groundInstructorCertification?.instructorName||""} date={groundInstructorCertification?.date||groundInstructorCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundInstructorCertification?.instructorSignature||""}/></div>
+          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Élève`} name={fullName(student)} date={groundStudentCertification?.date||groundStudentCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundStudentCertification?.studentSignature||""}/></div>
         </div>
       </PrintSheet>;
     })}
@@ -400,7 +405,8 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       const pageTotals=calculateFlightTotals(page),lastPage=pageIndex===flightPages.length-1;
       const cumulativeTotals=calculateFlightTotals(flightPages.slice(0,pageIndex+1).flat());
       const pageReservationIds=new Set(page.map(item=>item.id));
-      const pageCertification=[...sortedEvaluations].reverse().find(item=>pageReservationIds.has(item.reservationId)&&Boolean(item.instructorSignature))||summaryCertification;
+      const pageInstructorCertification=[...sortedEvaluations].reverse().find(item=>pageReservationIds.has(item.reservationId)&&Boolean(item.instructorSignature))||latestInstructorCertification;
+      const pageStudentCertification=[...sortedEvaluations].reverse().find(item=>pageReservationIds.has(item.reservationId)&&Boolean(item.studentSignature))||latestStudentCertification;
       return <PrintSheet key={`flight-page-${pageIndex}`} number="4" title="Registre de l’entraînement en vol" subtitle="Flight Training Record" referenceDetail={`Feuille ${pageIndex+1} de ${flightPages.length}`}>
         <table className="print-table print-flight-detail"><thead><tr><th rowSpan={2}>Date</th><th colSpan={2}>Avion</th><th rowSpan={2}>Commandant de bord</th><th colSpan={4}>Heures d’entraînement</th><th colSpan={2}>Instruments</th><th colSpan={4}>Vol-voyage</th><th colSpan={2}>Route du vol</th></tr><tr><th>Type</th><th>Immat.</th><th>Jour<br/>Double</th><th>Jour<br/>PIC</th><th>Nuit<br/>Double</th><th>Nuit<br/>PIC</th><th>Avion</th><th>FTD/DEV</th><th>Jour<br/>Double</th><th>Jour<br/>PIC</th><th>Nuit<br/>Double</th><th>Nuit<br/>PIC</th><th>De</th><th>À</th></tr></thead><tbody>
           {page.flatMap(item=>{
@@ -412,8 +418,8 @@ export function PTRPrintPage({studentId}:{studentId:string}){
           <FlightTotalsRow label={lastPage?"Grand total des heures de vol":"Total cumulatif des heures de vol"} totals={cumulativeTotals} grand/>
         </tfoot></table>
         <div className="record-page-certifications">
-          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Instructeur`} name={pageCertification?.instructorName||""} date={pageCertification?.date||pageCertification?.signedAt?.slice(0,10)||""} signatureSrc={pageCertification?.instructorSignature||""}/></div>
-          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Élève`} name={fullName(student)} date={pageCertification?.date||pageCertification?.signedAt?.slice(0,10)||""} signatureSrc={pageCertification?.studentSignature||""}/></div>
+          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Instructeur`} name={pageInstructorCertification?.instructorName||""} date={pageInstructorCertification?.date||pageInstructorCertification?.signedAt?.slice(0,10)||""} signatureSrc={pageInstructorCertification?.instructorSignature||""}/></div>
+          <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Élève`} name={fullName(student)} date={pageStudentCertification?.date||pageStudentCertification?.signedAt?.slice(0,10)||""} signatureSrc={pageStudentCertification?.studentSignature||""}/></div>
         </div>
       </PrintSheet>;
     })}
@@ -438,8 +444,8 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       </tbody></table>
       <div className="summary-code-legend"><strong>Légende</strong><span><b>F</b> Familiarisation / démonstration</span><span><b>P</b> Instruction préparatoire au sol</span><span><b>D</b> Démonstration et pratique</span><span><b>S</b> Exercice en solo</span><span><b>R</b> Révision</span></div>
       <div className="exercise-summary-certifications">
-        <SummaryCertification title="Les inscriptions sur cette page sont certifiées exactes - Chef-instructeur ou représentant" name={summaryCertification?.instructorName||""} date={summaryCertification?.date||summaryCertification?.signedAt?.slice(0,10)||""} signatureSrc={summaryCertification?.instructorSignature||""}/>
-        <SummaryCertification title="Les inscriptions sur cette page sont certifiées exactes - Élève" name={fullName(student)} date={summaryCertification?.date||summaryCertification?.signedAt?.slice(0,10)||""} signatureSrc={summaryCertification?.studentSignature||""}/>
+        <SummaryCertification title="Les inscriptions sur cette page sont certifiées exactes - Chef-instructeur ou représentant" name={latestInstructorCertification?.instructorName||""} date={latestInstructorCertification?.date||latestInstructorCertification?.signedAt?.slice(0,10)||""} signatureSrc={latestInstructorCertification?.instructorSignature||""}/>
+        <SummaryCertification title="Les inscriptions sur cette page sont certifiées exactes - Élève" name={fullName(student)} date={latestStudentCertification?.date||latestStudentCertification?.signedAt?.slice(0,10)||""} signatureSrc={latestStudentCertification?.studentSignature||""}/>
       </div>
     </PrintSheet>
 
