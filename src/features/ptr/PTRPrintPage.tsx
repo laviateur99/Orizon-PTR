@@ -226,7 +226,7 @@ export function PTRPrintPage({studentId}:{studentId:string}){
         component=candidates.find(value=>{const title=normalized(value.title);return title&&itemTitle&&(itemTitle.includes(title)||title.includes(itemTitle));})||(candidates.length===1?candidates[0]:undefined);
         componentIndex=component?programLesson.components.indexOf(component):-1;
       }
-      if(!component)return[item];
+      if(!component)return[];
       const dev=Number(component.hours.dev||0);
       const double=Number(component.hours.doubleCommande||0);
       const solo=Number(component.hours.solo||0);
