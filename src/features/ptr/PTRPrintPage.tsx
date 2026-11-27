@@ -203,7 +203,35 @@ export function PTRPrintPage({studentId}:{studentId:string}){
     const seen=new Set<string>();
     return details.filter(item=>{if(seen.has(item.officialKey))return false;seen.add(item.officialKey);return true;});
   },[preparatoryGroundRows,lessons,student,instructors,isDemoStudent]);
-  const flightEntries=useMemo(()=>completed.filter(item=>["Double commande","Solo","Simulateur"].includes(item.type)),[completed]);
+  const flightEntries=useMemo(()=>{
+    const entries=completed.filter(item=>["Double commande","Solo","Simulateur"].includes(item.type));
+    if(!isDemoStudent)return entries;
+    const seen=new Set<string>();
+    return entries.flatMap(item=>{
+      const lesson=lessons.find(value=>value.id===item.lessonPlanId||value.lessonPlanId===item.lessonPlanId);
+      const officialLesson=lesson?officialLessonDefinition(lesson,student):undefined;
+      const lessonNumber=officialLessonNumber(officialLesson,item);
+      const componentIndexMatch=item.lessonComponentId?.match(/::(\d+)$/)||item.id.match(/^demo-complete-\d{3}-(\d+)$/);
+      const componentIndex=componentIndexMatch?Number(componentIndexMatch[1]):-1;
+      const component=componentIndex>=0?officialLesson?.components?.[componentIndex]:undefined;
+      if(!component)return[item];
+      const dev=Number(component.hours.dev||0);
+      const double=Number(component.hours.doubleCommande||0);
+      const solo=Number(component.hours.solo||0);
+      const flight=double+solo;
+      if(dev<=0&&flight<=0)return[];
+      const key=`${lessonNumber||item.lessonPlanId}::${componentIndex}`;
+      if(seen.has(key))return[];
+      seen.add(key);
+      if(dev>0)return[{...item,type:"Simulateur",flightCrewRole:"Double" as const,dayHours:dev,nightHours:0,instrumentAircraftHours:0,ftdHours:dev,groundTimeHours:dev,crossCountryDayHours:0,crossCountryNightHours:0,routeFrom:"",routeTo:""}];
+      const role=solo>0?"PIC" as const:"Double" as const;
+      const currentDay=Number(item.dayHours||0),currentNight=Number(item.nightHours||0),currentTotal=currentDay+currentNight;
+      const night=currentTotal>0?Math.round(currentNight/currentTotal*flight*10)/10:0;
+      const day=Math.round((flight-night)*10)/10;
+      const scale=(value:number|undefined)=>currentTotal>0?Math.round(Number(value||0)/currentTotal*flight*10)/10:0;
+      return[{...item,type:role==="PIC"?"Solo":"Double commande",flightCrewRole:role,dayHours:day,nightHours:night,ftdHours:0,instrumentAircraftHours:scale(item.instrumentAircraftHours),crossCountryDayHours:scale(item.crossCountryDayHours),crossCountryNightHours:scale(item.crossCountryNightHours)}];
+    });
+  },[completed,isDemoStudent,lessons,student]);
   const flightPages=useMemo(()=>chunkItems(flightEntries,22),[flightEntries]);
   const groundRegisterEntries=useMemo(()=>[
     ...theoryRows.map(item=>({id:`theory-${item.id}`,date:item.date,title:item.title,detail:item.topic,instructorName:item.instructorName,status:item.attendance[studentId]||"Non consignée",hours:item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime):0})),
