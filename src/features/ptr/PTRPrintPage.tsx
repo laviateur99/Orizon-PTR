@@ -405,8 +405,8 @@ export function PTRPrintPage({studentId}:{studentId:string}){
             return [...corrections.flatMap(correction=>[flightTableRow(item,correction.previousValues,`${item.id}-${correction.id}-old`,"ptr-corrected-row"),<tr className="ptr-corrected-reason" key={`${item.id}-${correction.id}-reason`}><td colSpan={16}>Correction du {correction.eventAt?new Date(correction.eventAt).toLocaleString("fr-CA",{dateStyle:"long",timeStyle:"short"}):"—"} par {correction.correctedBy.name||"Administration"} · Motif : {correction.reason||"Non précisé"}</td></tr>]),flightTableRow(item,undefined,`${item.id}-current`)];
           })}
         </tbody><tfoot>
-          <FlightTotalsRow label="Sous-total de cette feuille" totals={pageTotals}/>
-          <FlightTotalsRow label={lastPage?"Grand total cumulatif":"Total cumulatif depuis le début"} totals={cumulativeTotals} grand/>
+          <FlightTotalsRow label="Sous-total des heures de vol — cette feuille" totals={pageTotals}/>
+          <FlightTotalsRow label={lastPage?"Grand total des heures de vol":"Total cumulatif des heures de vol"} totals={cumulativeTotals} grand/>
         </tfoot></table>
         <div className="ground-instruction-certification"><SummaryCertification title={`Certification des inscriptions de la feuille ${pageIndex+1} — Instructeur`} name={pageCertification?.instructorName||""} date={pageCertification?.date||pageCertification?.signedAt?.slice(0,10)||""} signatureSrc={pageCertification?.instructorSignature||""}/></div>
       </PrintSheet>;
@@ -452,7 +452,8 @@ function PrintSheet({number,title,subtitle,referenceDetail,children}:{number:str
 function PrintField({label,value,wide=false}:{label:string;value:string;wide?:boolean}){return <div className={wide?"wide":""}><span>{label}</span><b>{value||"—"}</b></div>;}
 function Signer({title,name,licence,date,signature:src}:{title:string;name:string;licence:string;date:string;signature:string}){return <section className="print-signer"><h3>{title}</h3><div><PrintField label="Nom / Name" value={name}/><PrintField label="No de licence - classe" value={licence}/><PrintField label="Date" value={date}/></div>{signature({src,alt:title})}</section>;}
 function FlightTotalsRow({label,totals,grand=false}:{label:string;totals:FlightTotals;grand?:boolean}){
-  const trainingTotal=totals.dayDual+totals.dayPic+totals.nightDual+totals.nightPic;
-  return <tr className={grand?"grand-total-row":""}><th colSpan={4}><span className="training-total-summary"><span>{label}</span><b>{trainingTotal.toFixed(1)}</b></span></th><th>{totals.dayDual.toFixed(1)}</th><th>{totals.dayPic.toFixed(1)}</th><th>{totals.nightDual.toFixed(1)}</th><th>{totals.nightPic.toFixed(1)}</th><th>{totals.instrumentAircraft.toFixed(1)}</th><th>{totals.ftd.toFixed(1)}</th><th>{totals.xcDayDual.toFixed(1)}</th><th>{totals.xcDayPic.toFixed(1)}</th><th>{totals.xcNightDual.toFixed(1)}</th><th>{totals.xcNightPic.toFixed(1)}</th><th colSpan={2}></th></tr>;
+  const trainingIncludingDev=totals.dayDual+totals.dayPic+totals.nightDual+totals.nightPic;
+  const flightTotal=Math.max(0,trainingIncludingDev-totals.ftd);
+  return <tr className={grand?"grand-total-row":""}><th colSpan={4}><span className="training-total-summary"><span>{label}</span><b>{flightTotal.toFixed(1)}</b></span></th><th>{totals.dayDual.toFixed(1)}</th><th>{totals.dayPic.toFixed(1)}</th><th>{totals.nightDual.toFixed(1)}</th><th>{totals.nightPic.toFixed(1)}</th><th>{totals.instrumentAircraft.toFixed(1)}</th><th>{totals.ftd.toFixed(1)}</th><th>{totals.xcDayDual.toFixed(1)}</th><th>{totals.xcDayPic.toFixed(1)}</th><th>{totals.xcNightDual.toFixed(1)}</th><th>{totals.xcNightPic.toFixed(1)}</th><th colSpan={2}></th></tr>;
 }
 function SummaryCertification({title,name,date,signatureSrc}:{title:string;name:string;date:string;signatureSrc:string}){return <section><p>{title}</p><div><span>Nom / Name<b>{name||"—"}</b></span><span>Signature{signature({src:signatureSrc,alt:title})}</span><span>Date<b>{date||"—"}</b></span></div></section>;}
