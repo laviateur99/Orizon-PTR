@@ -10,7 +10,10 @@ const courseSessions=(prefix:string,rows:SessionRow[])=>{
 // Séances extraites des horaires AEC transmis. Les journées de réserve, congés et
 // examens TC réservés individuellement ne font pas partie des heures du modèle.
 export const AEC_AUT26_THEORY_TEMPLATES:TheoryCourseTemplate[]=[
-  {id:"aec-ppl-1",courseNumbers:["280-E00-ME","280-E58-ME"],title:"PPL 1",durationHours:48.5,sessions:courseSessions("ppl1",[
+  {id:"aec-ppl-1",courseNumbers:["280-E00-ME","280-E58-ME"],title:"PPL 1",durationHours:48.5,sessions:[
+    {id:"ppl1-intro-merici",title:"Rentrée scolaire - Collège Mérici",durationHours:0},
+    {id:"ppl1-intro-orizon",title:"Rentrée scolaire - Orizon",durationHours:0},
+    ...courseSessions("ppl1",[
     ["Rencontre de groupe - information étude, PSTAR et radio",3],
     ["Conditions de délivrance des licences et RAC",3],
     ["RAC",3],
@@ -27,7 +30,7 @@ export const AEC_AUT26_THEORY_TEMPLATES:TheoryCourseTemplate[]=[
     ["Météorologie et examen formatif - correction et évaluation du cours",3],
     ["Examen sommatif E00 et correction",3],
     ["Évaluation synthèse E00 - PPAER Orizon 7, partie 1",1.5],
-  ])},
+  ])]},
   {id:"aec-ppl-preparatory",courseNumbers:["280-E02-ME","280-E61-ME"],title:"Leçons préparatoires",durationHours:42,sessions:courseSessions("prep",[
     ["FMZ et connaissance de l'aéronef 1-2-3 (PL2) - avec l'avion",3],
     ["Leçons préparatoires 4 (PL2), 5-16a (PL3)",3],
