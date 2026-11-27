@@ -174,9 +174,10 @@ service cloud.firestore {
       allow read: if any(['students','ptr']) && ownPtr(studentId);
       allow write: if any(['students','ptr']) && ownPtr(studentId) && !studentRole();
     }
-    match /flightTestRecommendations/{studentId} {
-      allow read: if any(['students','ptr']) && ownPtr(studentId);
-      allow write: if any(['students','ptr']) && ownPtr(studentId) && !studentRole();
+    match /flightTestRecommendations/{recommendationId} {
+      allow read: if any(['students','ptr']) && (!studentRole() || resource.data.studentId == profile().data.linkedStudentId);
+      allow create: if any(['students','ptr']) && !studentRole() && request.resource.data.studentId is string;
+      allow update: if any(['students','ptr']) && !studentRole() && request.resource.data.studentId == resource.data.studentId;
     }
     // NIP de signature électronique — même palier de permission que preSoloChecklists/
     // flightTestRecommendations (personnel avec accès 'students'/'ptr', ou l'étudiant lui-même

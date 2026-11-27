@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { SignaturePad } from "@/components/ui/SignaturePad";
 import { saveFlightTestRecommendation, subscribeFlightTestRecommendation } from "./firestore";
-import type { FlightTestRecommendation } from "./types";
+import type { FlightTestRecommendation, LicenseStage } from "./types";
 
-const emptyRecommendation=(studentId:string):FlightTestRecommendation=>({
+const stageLabels:Record<LicenseStage,string>={LOISIR:"Permis loisir",PPL:"Licence PPL",CPL:"Licence CPL"};
+const emptyRecommendation=(studentId:string,licenseStage:LicenseStage):FlightTestRecommendation=>({
   studentId,
+  licenseStage,
   recommendingInstructorName:"",
   recommendingInstructorLicense:"",
   recommendingInstructorClass:"",
@@ -23,12 +25,13 @@ const emptyRecommendation=(studentId:string):FlightTestRecommendation=>({
 });
 
 export function FlightTestRecommendationPanel({studentId,readOnly}:{studentId:string;readOnly?:boolean}){
-  const [form,setForm]=useState<FlightTestRecommendation>(()=>emptyRecommendation(studentId));
+  const [licenseStage,setLicenseStage]=useState<LicenseStage>("PPL");
+  const [form,setForm]=useState<FlightTestRecommendation>(()=>emptyRecommendation(studentId,"PPL"));
   const [message,setMessage]=useState("");
   const [error,setError]=useState("");
   useEffect(()=>subscribeFlightTestRecommendation(studentId,value=>{
-    setForm({...emptyRecommendation(studentId),...(value||{})});
-  },e=>setError(e.message)),[studentId]);
+    setForm({...emptyRecommendation(studentId,licenseStage),...(value||{}),licenseStage});
+  },e=>setError(e.message),licenseStage),[studentId,licenseStage]);
   const field=<K extends keyof FlightTestRecommendation>(key:K,value:FlightTestRecommendation[K])=>
     setForm(current=>({...current,[key]:value}));
   const missing=useMemo(()=>{
@@ -63,6 +66,9 @@ export function FlightTestRecommendationPanel({studentId,readOnly}:{studentId:st
       <div><span>TEST EN VOL</span><h2>Recommandation de test en vol</h2><p>Fiche officielle versée au dossier de formation de l’étudiant.</p></div>
       <strong className={complete?"valid":"incomplete"}>{complete?"Complète — recommandation valide":"Incomplète"}</strong>
     </header>
+    <div className="ptr-stage-selector" role="group" aria-label="Licence visée">
+      {(Object.keys(stageLabels) as LicenseStage[]).map(stage=><button key={stage} type="button" className={`button secondary${licenseStage===stage?" active":""}`} onClick={()=>{setError("");setMessage("");setLicenseStage(stage)}}>{stageLabels[stage]}</button>)}
+    </div>
     {error&&<div className="notice error">{error}</div>}
     {message&&<div className="notice">{message}</div>}
     {!complete&&<div className="flight-test-missing"><b>Éléments requis avant validation :</b><ul>{missing.map(item=><li key={item}>{item}</li>)}</ul></div>}

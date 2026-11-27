@@ -8,7 +8,7 @@ import { schoolScope } from "@/features/organizations/scope";
 import type {
   InstructorOption, Student, StudentDocument, StudentHistoryItem,
   StudentLesson, StudentNote, StudentReservation, StudentProgram,
-  PreSoloChecklist, FlightTestRecommendation,
+  PreSoloChecklist, FlightTestRecommendation, LicenseStage,
 } from "./types";
 
 export type LiveHandlers<T> = { next: (items: T[]) => void; error: (error: FirestoreError) => void };
@@ -69,17 +69,20 @@ export async function savePreSoloChecklist(checklist:PreSoloChecklist){
   },{merge:true});
 }
 
-export function subscribeFlightTestRecommendation(studentId:string,next:(value:FlightTestRecommendation|null)=>void,error:(e:FirestoreError)=>void):Unsubscribe {
-  return onSnapshot(doc(db,"flightTestRecommendations",studentId),snap=>next(snap.exists()?snap.data() as FlightTestRecommendation:null),error);
+const flightTestRecommendationId=(studentId:string,stage:LicenseStage)=>stage==="PPL"?studentId:`${studentId}-${stage}`;
+export function subscribeFlightTestRecommendation(studentId:string,next:(value:FlightTestRecommendation|null)=>void,error:(e:FirestoreError)=>void,stage:LicenseStage="PPL"):Unsubscribe {
+  return onSnapshot(doc(db,"flightTestRecommendations",flightTestRecommendationId(studentId,stage)),snap=>next(snap.exists()?snap.data() as FlightTestRecommendation:null),error);
 }
 export async function saveFlightTestRecommendation(recommendation:FlightTestRecommendation){
   const now=new Date().toISOString();
-  await setDoc(doc(db,"flightTestRecommendations",recommendation.studentId),{
+  const stage=recommendation.licenseStage||"PPL";
+  await setDoc(doc(db,"flightTestRecommendations",flightTestRecommendationId(recommendation.studentId,stage)),{
     ...recommendation,
+    licenseStage:stage,
     completedAt:recommendation.valid?(recommendation.completedAt||now):"",
     updatedAt:serverTimestamp()
   },{merge:true});
-  await setDoc(doc(db,"students",recommendation.studentId),{
+  if(stage==="PPL")await setDoc(doc(db,"students",recommendation.studentId),{
     flightTestRecommended:recommendation.valid,
     flightTestRecommendedAt:recommendation.valid?(recommendation.completedAt||now):"",
     updatedAt:serverTimestamp()

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { subscribeStudent, subscribePreSoloChecklist, subscribeFlightTestRecommendation, subscribeDocuments } from "@/features/students/firestore";
-import type { FlightTestRecommendation, PreSoloChecklist, Student, StudentDocument } from "@/features/students/types";
+import type { FlightTestRecommendation, LicenseStage, PreSoloChecklist, Student, StudentDocument } from "@/features/students/types";
 import { PRE_SOLO_EXERCISES } from "@/features/students/preSoloExercises";
 import { subscribeTheorySessions } from "@/features/theory/firestore";
 import type { TheorySession } from "@/features/theory/types";
@@ -148,7 +148,16 @@ const officialLessonDefinition=(lesson:PTRLesson,student:Student|null)=>{
   };
 };
 
-export function PTRPrintPage({studentId}:{studentId:string}){
+export type PTRLicenseStage="FULL"|LicenseStage;
+const stageLabels:Record<PTRLicenseStage,string>={FULL:"PTR complet",LOISIR:"Permis de pilote de loisir",PPL:"Licence de pilote privé (PPL)",CPL:"Licence de pilote professionnel (CPL)"};
+const lessonNumberFor=(lesson:PTRLesson|undefined,reservation:ReservationOption|undefined)=>{
+  const raw=officialLessonNumber(lesson,reservation)||reservation?.title.match(/(?:Leçon|PL)\s*(\d+)/i)?.[1]||"";
+  const value=Number(raw);
+  return Number.isFinite(value)&&value>0?value:undefined;
+};
+const includedInStage=(number:number|undefined,stage:PTRLicenseStage)=>stage==="FULL"?true:number!==undefined&&(stage==="LOISIR"?number<=29:stage==="PPL"?number<=38:number>=39);
+
+export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:PTRLicenseStage}){
   const{profile}=useAuth(),allowed=canAccessPtr(profile,studentId);
   const[student,setStudent]=useState<Student|null>(null),[lessons,setLessons]=useState<PTRLesson[]>([]),[evaluations,setEvaluations]=useState<PTREvaluation[]>([]);
   const[reservations,setReservations]=useState<ReservationOption[]>([]),[instructors,setInstructors]=useState<InstructorOption[]>([]),[aircraft,setAircraft]=useState<AircraftOption[]>([]);
@@ -171,12 +180,15 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       subscribeAircraft({next:setAircraft,error:fail},profile?.role==="Étudiant"),
       subscribeTheorySessions(values=>setTheory(values.filter(item=>item.studentIds.includes(studentId))),fail),
       subscribePreSoloChecklist(studentId,setPreSolo,fail),
-      subscribeFlightTestRecommendation(studentId,setRecommendation,fail)
+      subscribeFlightTestRecommendation(studentId,setRecommendation,fail,stage==="FULL"?"PPL":stage)
     ];
     return()=>{document.body.classList.remove("ptr-print-mode");offs.forEach(off=>off());};
-  },[studentId,allowed]);
-  const completed=useMemo(()=>reservations.filter(item=>item.status==="Complété").sort((a,b)=>a.date.localeCompare(b.date)),[reservations]);
-  const theoryRows=useMemo(()=>theory.filter(item=>item.status==="Complétée").sort((a,b)=>a.date.localeCompare(b.date)),[theory]);
+  },[studentId,allowed,stage]);
+  const reservationLesson=useMemo(()=>new Map(reservations.map(item=>[item.id,lessons.find(value=>value.id===item.lessonPlanId||value.lessonPlanId===item.lessonPlanId||value.linkedReservationId===item.id)])),[reservations,lessons]);
+  const allCompleted=useMemo(()=>reservations.filter(item=>item.status==="Complété").sort((a,b)=>a.date.localeCompare(b.date)),[reservations]);
+  const completed=useMemo(()=>allCompleted.filter(item=>includedInStage(lessonNumberFor(reservationLesson.get(item.id),item),stage)),[allCompleted,reservationLesson,stage]);
+  const previousStageCompleted=useMemo(()=>stage==="CPL"?allCompleted.filter(item=>{const number=lessonNumberFor(reservationLesson.get(item.id),item);return number!==undefined&&number<=38&&["Double commande","Solo","Simulateur"].includes(item.type);}):[],[allCompleted,reservationLesson,stage]);
+  const theoryRows=useMemo(()=>theory.filter(item=>item.status==="Complétée"&&(stage==="FULL"||(stage==="LOISIR"||stage==="PPL")?["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""):!["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""))).sort((a,b)=>a.date.localeCompare(b.date)),[theory,stage]);
   const preparatoryGroundRows=useMemo(()=>completed.filter(item=>item.type==="Sol"),[completed]);
   const lessonMap=useMemo(()=>new Map(lessons.map(item=>[item.id,officialLessonDefinition(item,student)])),[lessons,student]);
   const isDemoStudent=studentId.startsWith("demo-")||normalized(fullName(student)).includes("demonstration");
@@ -256,11 +268,17 @@ export function PTRPrintPage({studentId}:{studentId:string}){
     const present=theoryRows.filter(item=>item.attendance[studentId]==="Présent"),program=normalized(`${student?.program||""} ${student?.programType||""} ${student?.trainingProgramName||""}`);
     if(!present.length)return[];
     const integrated=/integre|atp/.test(program),professional=/cpl|professionnel/.test(program),advanced=present.some(item=>!["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""));
+    if(stage==="LOISIR")return[];
+    if(stage==="PPL")return[integrated?SESSION_ONE_STICKER:PPL_MODULAR_STICKER];
+    if(stage==="CPL")return[integrated?(/atp/.test(program)?ATP_STICKER:CPL_INTEGRATED_STICKER):CPL_MODULAR_STICKER];
     if(integrated&&/atp/.test(program))return advanced?[SESSION_ONE_STICKER,ATP_STICKER]:[SESSION_ONE_STICKER];
     if(integrated)return advanced?[SESSION_ONE_STICKER,CPL_INTEGRATED_STICKER]:[SESSION_ONE_STICKER];
     return[professional?CPL_MODULAR_STICKER:PPL_MODULAR_STICKER];
-  },[theoryRows,studentId,student]);
-  const sortedEvaluations=useMemo(()=>evaluations.slice().sort((a,b)=>(a.date||a.signedAt).localeCompare(b.date||b.signedAt)),[evaluations]);
+  },[theoryRows,studentId,student,stage]);
+  const sortedEvaluations=useMemo(()=>evaluations.filter(item=>{
+    const reservation=reservations.find(value=>value.id===item.reservationId),lesson=lessons.find(value=>value.id===item.lessonId)||reservationLesson.get(item.reservationId);
+    return includedInStage(lessonNumberFor(lesson,reservation),stage);
+  }).sort((a,b)=>(a.date||a.signedAt).localeCompare(b.date||b.signedAt)),[evaluations,reservations,lessons,reservationLesson,stage]);
   const latestInstructorCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>Boolean(item.instructorSignature)),[sortedEvaluations]);
   const latestStudentCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>Boolean(item.studentSignature)),[sortedEvaluations]);
   const groundInstructorCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>{
@@ -332,12 +350,13 @@ export function PTRPrintPage({studentId}:{studentId:string}){
           <span>Dossier officiel de formation</span>
           <h1>Dossier d’entraînement du pilote</h1>
           <p>Pilot Training Record</p>
+          <strong>{stageLabels[stage]}</strong>
         </div>
         <div className="ptr-cover-student">
           <span>Élève-pilote / Student pilot</span>
           <strong>{fullName(student)}</strong>
           <dl>
-            <div><dt>Programme</dt><dd>{student.program||"—"}</dd></div>
+            <div><dt>Portée du dossier</dt><dd>{stageLabels[stage]}</dd></div>
             <div><dt>No de licence</dt><dd>{candidateLicense||"—"}</dd></div>
             <div><dt>Début de formation</dt><dd>{student.startDate||"—"}</dd></div>
           </dl>
@@ -349,7 +368,7 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       </div>
     </section>
 
-    <PrintSheet number="1" title="Dossier d’entraînement - Pilote" subtitle="Pilot Training Record" referenceDetail={`No de licence : ${candidateLicense||"—"}`}>
+    <PrintSheet number="1" title={`Dossier d’entraînement - ${stageLabels[stage]}`} subtitle="Pilot Training Record" referenceDetail={`No de licence : ${candidateLicense||"—"}`}>
       <div className="print-title-band">Renseignements sur l’élève-pilote</div>
       <div className="print-fields">
         <PrintField label="Nom / Name" value={student.lastName}/><PrintField label="Prénom / Given name" value={student.firstName}/>
@@ -366,7 +385,7 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       <p className="print-note">* Obligatoire si l’instructeur recommandant est de classe 4. État du dossier : <b>{recommendation?.valid?"Recommandation valide":"Recommandation incomplète"}</b>.</p>
     </PrintSheet>
 
-    <PrintSheet number="2" title="Liste de vérification avant le premier solo" subtitle="First Solo Check List">
+    {stage!=="CPL"&&<PrintSheet number="2" title="Liste de vérification avant le premier solo" subtitle="First Solo Check List">
       <div className="print-title-band pre-solo-section-title">Validations administratives</div>
       <table className="print-table pre-solo-admin-print"><thead><tr><th>Exigence</th><th>Responsable</th><th>No licence / résultat</th><th>Date</th><th>État</th></tr></thead><tbody>
         <tr><td>Certificat de compétence en radio</td><td>{preSolo?.radioExaminerName}</td><td></td><td>{preSolo?.radioIssueDate}</td><td>{preSolo?.radioExaminerSignature?"Signé":""}</td></tr>
@@ -390,12 +409,18 @@ export function PTRPrintPage({studentId}:{studentId:string}){
         <Signer title="Autorisation de l’instructeur recommandant" name={preSolo?.recommendingInstructorName||""} licence={preSolo?.recommendingInstructorLicenseClass||""} date={preSolo?.recommendingDate||""} signature={preSolo?.recommendingInstructorSignature||""}/>
         <Signer title="Autorisation de l’instructeur surveillant" name={preSolo?.supervisingInstructorName||""} licence={preSolo?.supervisingInstructorLicenseClass||""} date={preSolo?.supervisingDate||""} signature={preSolo?.supervisingInstructorSignature||""}/>
       </div>
-    </PrintSheet>
+    </PrintSheet>}
+
+    {stage==="CPL"&&<PrintSheet number="2" title="Expérience antérieure reconnue" subtitle="Previous PPL Training Carried Forward">
+      <div className="print-title-band">Report de l’étape PPL</div>
+      <p className="print-note">Les inscriptions détaillées des leçons 1 à 38 sont conservées dans le PTR PPL déjà constitué. Elles ne sont pas répétées dans le présent PTR CPL.</p>
+      <table className="print-table"><thead><tr><th>Étape antérieure</th><th>Heures de vol</th><th>FTD / DEV</th><th>Portée</th></tr></thead><tbody><tr><td>Formation PPL — PL1 à PL38</td><td>{(calculateFlightTotals(previousStageCompleted).dayDual+calculateFlightTotals(previousStageCompleted).dayPic+calculateFlightTotals(previousStageCompleted).nightDual+calculateFlightTotals(previousStageCompleted).nightPic).toFixed(1)}</td><td>{calculateFlightTotals(previousStageCompleted).ftd.toFixed(1)}</td><td>Report seulement — détails au PTR PPL</td></tr></tbody></table>
+    </PrintSheet>}
 
     <PrintSheet number="3" title="Sommaire de la formation théorique" subtitle="Ground School Training Summary" referenceDetail={`${theoryStickers.length} attestation(s)`}>
       <div className={`theory-sticker-sheet ${theoryStickers.length===1?"single":""}`}>
         {theoryStickers.map(sticker=><TheoryStickerBlock key={sticker.id} sticker={sticker} instructorName={groundInstructorCertification?.instructorName||""} instructorLicense={recommendation?.recommendingInstructorLicense||""} instructorSignature={groundInstructorCertification?.instructorSignature||""} studentName={fullName(student)} studentLicense={candidateLicense} studentSignature={groundStudentCertification?.studentSignature||""} date={groundInstructorCertification?.date||groundInstructorCertification?.signedAt?.slice(0,10)||datePrinted}/>) }
-        {!theoryStickers.length&&<p>Aucune formation théorique complétée.</p>}
+        {!theoryStickers.length&&<p>{stage==="LOISIR"?"Les présences de formation théorique pertinentes sont consignées au dossier. Aucune attestation de licence PPL n’est appliquée au PTR loisir.":"Aucune formation théorique complétée."}</p>}
       </div>
     </PrintSheet>
 

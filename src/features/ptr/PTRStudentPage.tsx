@@ -505,7 +505,13 @@ export function PTRStudentPage({ studentId }: { studentId: string }) {
   return (
     <>
       <PageHeader title={`${student.firstName} ${student.lastName}`} subtitle={checkoutMode ? `Évaluation après vol · ${student.program}` : `PTR · ${student.program} · ${student.programType}`} />
-      <div className="ptr-print-launch"><a className="button secondary" href={`/ptr/${studentId}/print`} target="_blank" rel="noreferrer">Imprimer le PTR - format Transports Canada</a></div>
+      <div className="ptr-print-launch">
+        <span>Impression pour une demande :</span>
+        {student.programType.includes("Modul")&&<a className="button secondary" href={`/ptr/${studentId}/print?stage=LOISIR`} target="_blank" rel="noreferrer">PTR loisir</a>}
+        <a className="button secondary" href={`/ptr/${studentId}/print?stage=PPL`} target="_blank" rel="noreferrer">PTR PPL</a>
+        <a className="button secondary" href={`/ptr/${studentId}/print?stage=CPL`} target="_blank" rel="noreferrer">PTR CPL</a>
+        <a className="button secondary" href={`/ptr/${studentId}/print?stage=FULL`} target="_blank" rel="noreferrer">PTR complet</a>
+      </div>
       {error && <div className="notice error">{error}</div>}
       {message && <div className="notice">{message}</div>}
       <details id="rental-agreement" className="pre-solo-details" onToggle={event=>setRentalAgreementOpen(event.currentTarget.open)}>

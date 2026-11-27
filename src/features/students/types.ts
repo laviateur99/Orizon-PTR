@@ -169,8 +169,11 @@ export type PreSoloChecklist = {
   completedAt: string;
 };
 
+export type LicenseStage = "LOISIR" | "PPL" | "CPL";
+
 export type FlightTestRecommendation = {
   studentId: string;
+  licenseStage?: LicenseStage;
   recommendingInstructorName: string;
   recommendingInstructorLicense: string;
   recommendingInstructorClass: string;
