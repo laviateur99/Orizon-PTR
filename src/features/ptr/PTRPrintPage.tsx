@@ -244,12 +244,12 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       return[{...item,type:role==="PIC"?"Solo":"Double commande",flightCrewRole:role,dayHours:day,nightHours:night,ftdHours:0,instrumentAircraftHours:scale(item.instrumentAircraftHours),crossCountryDayHours:scale(item.crossCountryDayHours),crossCountryNightHours:scale(item.crossCountryNightHours)}];
     });
   },[completed,isDemoStudent]);
-  const flightPages=useMemo(()=>chunkItems(flightEntries,22),[flightEntries]);
+  const flightPages=useMemo(()=>chunkItems(flightEntries,20),[flightEntries]);
   const groundRegisterEntries=useMemo(()=>[
     ...theoryRows.map(item=>({id:`theory-${item.id}`,date:item.date,title:item.title,detail:item.topic,instructorName:item.instructorName,status:item.attendance[studentId]||"Non consignée",hours:item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime):0})),
     ...preparatoryGroundDetails.map(item=>({id:`ground-${item.id}`,date:item.date,title:item.displayTitle,detail:"Leçon préparatoire au sol",instructorName:item.instructorName,status:"Complétée",hours:item.hours}))
   ].sort((a,b)=>a.date.localeCompare(b.date)),[theoryRows,preparatoryGroundDetails,studentId]);
-  const groundPages=useMemo(()=>chunkItems(groundRegisterEntries,18),[groundRegisterEntries]);
+  const groundPages=useMemo(()=>chunkItems(groundRegisterEntries,16),[groundRegisterEntries]);
   const sortedEvaluations=useMemo(()=>evaluations.slice().sort((a,b)=>(a.date||a.signedAt).localeCompare(b.date||b.signedAt)),[evaluations]);
   const groundCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>{
     const reservation=reservations.find(value=>value.id===item.reservationId);
