@@ -112,6 +112,9 @@ export type StudentReservation = {
   hobbsEnd?:number;
   airtimeMinutes?:number;
   groundTimeHours?:number;
+  ftdHours?:number;
+  lessonPlanId?:string;
+  lessonComponentId?:string;
   attendanceStatus?:"Présent"|"Absent";
   resourceId?:string;
   simulatorTcId?:string;

@@ -35,6 +35,7 @@ const scheduledHours=(start:string,end:string)=>{
 const reservationDuration=(r:StudentReservation)=>{
   if((r.type==="Double commande"||r.type==="Solo")&&r.hobbsStart!==undefined&&r.hobbsEnd!==undefined)return Math.max(0,r.hobbsEnd-r.hobbsStart);
   if((r.type==="Double commande"||r.type==="Solo")&&r.airtimeMinutes)return r.airtimeMinutes/60;
+  if(r.type==="Simulateur"&&r.ftdHours!==undefined)return r.ftdHours;
   if(r.groundTimeHours!==undefined)return r.groundTimeHours;
   return scheduledHours(r.startTime,r.endTime);
 };
@@ -67,7 +68,7 @@ export function StudentDetailPage({studentId}:{studentId:string}){
  const actualHours=useMemo(()=>reservations.filter(item=>item.status==="Complété").reduce((total,item)=>{
    if(item.type==="Sol"&&item.attendanceStatus==="Présent")total.theory+=item.groundTimeHours??scheduledHours(item.startTime,item.endTime);
    else if(item.type==="Sol"&&item.attendanceStatus===undefined)total.preparatory+=item.groundTimeHours??scheduledHours(item.startTime,item.endTime);
-   else if(item.type==="Simulateur")total.simulator+=item.groundTimeHours??scheduledHours(item.startTime,item.endTime);
+   else if(item.type==="Simulateur")total.simulator+=item.ftdHours??item.groundTimeHours??scheduledHours(item.startTime,item.endTime);
    else if(item.type==="Double commande"||item.type==="Solo")total.flight+=item.hobbsStart!==undefined&&item.hobbsEnd!==undefined?Math.max(0,item.hobbsEnd-item.hobbsStart):(item.airtimeMinutes||0)/60;
    return total;
  },{theory:0,preparatory:0,simulator:0,flight:0}),[reservations]);
