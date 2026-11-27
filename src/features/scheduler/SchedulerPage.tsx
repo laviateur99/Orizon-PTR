@@ -1289,7 +1289,8 @@ export function SchedulerPage() {
                   : undefined,
               ...(ops.event.type === "Simulateur"
                 ? {
-                    dayHours: 0,
+                    flightCrewRole: "Double",
+                    dayHours: Number(ops.ftdHours || ops.groundTimeHours),
                     nightHours: 0,
                     instrumentAircraftHours: 0,
                     crossCountryDayHours: 0,

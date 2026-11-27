@@ -270,7 +270,7 @@ async function normalizeCompletedDemoFlightHours() {
     simulators.slice(start,start+BATCH_LIMIT).forEach(item=>{
       const data=item.data(),assignment=simulatorAssignmentForLesson(String(data.lessonPlanId||""),String(data.lessonComponentId||""),String(data.title||""));
       const simulatorHours=Number(data.ftdHours||data.groundTimeHours)||Math.max(0,(Number(data.endMinutes||0)-Number(data.startMinutes||0))/60);
-      if(assignment)batch.set(item.ref,{type:"Simulateur",reservationType:"Simulator",resourceId:assignment.resourceId,primaryResourceId:assignment.resourceId,roomId:assignment.resourceId,aircraftId:"",simulatorTcId:assignment.tcId,groundTimeHours:simulatorHours,ftdHours:simulatorHours,dayHours:0,nightHours:0,instrumentAircraftHours:0,crossCountryDayHours:0,crossCountryNightHours:0,routeFrom:"",routeTo:"",updatedAt:serverTimestamp()},{merge:true});
+      if(assignment)batch.set(item.ref,{type:"Simulateur",reservationType:"Simulator",resourceId:assignment.resourceId,primaryResourceId:assignment.resourceId,roomId:assignment.resourceId,aircraftId:"",simulatorTcId:assignment.tcId,groundTimeHours:simulatorHours,ftdHours:simulatorHours,flightCrewRole:"Double",dayHours:simulatorHours,nightHours:0,instrumentAircraftHours:0,crossCountryDayHours:0,crossCountryNightHours:0,routeFrom:"",routeTo:"",updatedAt:serverTimestamp()},{merge:true});
     });
     await batch.commit();
   }
@@ -385,7 +385,7 @@ export async function completeFinishedTrainingDemo(instructor: { id: string; nam
           takeoffTime: isGround || isSimulator ? "" : clock(startMinutes + 10),
           landingTime: isGround || isSimulator ? "" : clock(endMinutes - 5),
           airtimeMinutes: Math.round(flightHours * 60), groundTimeHours: isGround ? duration : 0,
-          dayHours: flightHours && !night ? flightHours : 0, nightHours: flightHours && night ? flightHours : 0,
+          dayHours: isSimulator ? duration : flightHours && !night ? flightHours : 0, nightHours: flightHours && night ? flightHours : 0,
           instrumentAircraftHours: flightHours && instrument ? Math.min(flightHours, 1) : 0,
           ftdHours: isSimulator ? duration : 0,
           crossCountryDayHours: flightHours && navigation && !night ? flightHours : 0,

@@ -161,7 +161,11 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       sum[role==="PIC"?"xcNightPic":"xcNightDual"]+=item.crossCountryNightHours??0;
       sum.instrumentAircraft+=item.instrumentAircraftHours??0;
     }
-    if(item.type==="Simulateur")sum.ftd+=item.ftdHours??item.groundTimeHours??duration(item.startTime,item.endTime);
+    if(item.type==="Simulateur"){
+      const simulatorHours=item.ftdHours??item.groundTimeHours??duration(item.startTime,item.endTime);
+      sum.dayDual+=simulatorHours;
+      sum.ftd+=simulatorHours;
+    }
     return sum;
   },{dayDual:0,dayPic:0,nightDual:0,nightPic:0,instrumentAircraft:0,ftd:0,xcDayDual:0,xcDayPic:0,xcNightDual:0,xcNightPic:0}),[completed]);
   const theoryHours=theoryRows.filter(item=>item.attendance[studentId]==="Présent").reduce((sum,item)=>sum+duration(item.startTime,item.endTime),0);
@@ -187,11 +191,11 @@ export function PTRPrintPage({studentId}:{studentId:string}){
     const elapsed=values?.hobbsStart!==null&&values?.hobbsStart!==undefined&&values?.hobbsEnd!==null&&values?.hobbsEnd!==undefined?Math.max(0,values.hobbsEnd-values.hobbsStart):item.hobbsStart!==undefined&&item.hobbsEnd!==undefined?Math.max(0,item.hobbsEnd-item.hobbsStart):(item.airtimeMinutes||0)/60;
     const sim=item.type==="Simulateur"?(values?.groundTimeHours??item.groundTimeHours??duration(item.startTime,item.endTime)):undefined;
     const isSimulator=item.type==="Simulateur";
-    const role=item.flightCrewRole||(item.type==="Solo"?"PIC":"Double"),day=isSimulator?0:values?values.dayHours:item.dayHours??(item.nightHours===undefined?elapsed:0),night=isSimulator?0:values?values.nightHours:item.nightHours??0;
+    const role=isSimulator?"Double":item.flightCrewRole||(item.type==="Solo"?"PIC":"Double"),day=isSimulator?(values?.ftdHours||values?.groundTimeHours||item.ftdHours||sim||0):values?values.dayHours:item.dayHours??(item.nightHours===undefined?elapsed:0),night=isSimulator?0:values?values.nightHours:item.nightHours??0;
     const instrument=isSimulator?0:values?values.instrumentAircraftHours:item.instrumentAircraftHours,ftd=isSimulator?(values?.ftdHours||values?.groundTimeHours||item.ftdHours||sim):0;
     const xcDay=isSimulator?0:values?values.crossCountryDayHours:item.crossCountryDayHours,xcNight=isSimulator?0:values?values.crossCountryNightHours:item.crossCountryNightHours;
     const pic=role==="PIC"?fullName(student):(instructor?.name||"");
-    return <tr className={className} key={key}><td>{item.date}</td><td>{isSimulator?simulatorType:plane?.type||""}</td><td>{isSimulator?simulatorId:plane?.registration||""}</td><td>{pic}</td><td>{!isSimulator&&role==="Double"?hours(day):""}</td><td>{!isSimulator&&role==="PIC"?hours(day):""}</td><td>{!isSimulator&&role==="Double"?hours(night):""}</td><td>{!isSimulator&&role==="PIC"?hours(night):""}</td><td>{isSimulator?"":hours(instrument)}</td><td>{hours(ftd)}</td><td>{!isSimulator&&role==="Double"?hours(xcDay):""}</td><td>{!isSimulator&&role==="PIC"?hours(xcDay):""}</td><td>{!isSimulator&&role==="Double"?hours(xcNight):""}</td><td>{!isSimulator&&role==="PIC"?hours(xcNight):""}</td><td>{item.routeFrom||""}</td><td>{item.routeTo||""}</td></tr>;
+    return <tr className={className} key={key}><td>{item.date}</td><td>{isSimulator?simulatorType:plane?.type||""}</td><td>{isSimulator?simulatorId:plane?.registration||""}</td><td>{pic}</td><td>{role==="Double"?hours(day):""}</td><td>{!isSimulator&&role==="PIC"?hours(day):""}</td><td>{!isSimulator&&role==="Double"?hours(night):""}</td><td>{!isSimulator&&role==="PIC"?hours(night):""}</td><td>{isSimulator?"":hours(instrument)}</td><td>{hours(ftd)}</td><td>{!isSimulator&&role==="Double"?hours(xcDay):""}</td><td>{!isSimulator&&role==="PIC"?hours(xcDay):""}</td><td>{!isSimulator&&role==="Double"?hours(xcNight):""}</td><td>{!isSimulator&&role==="PIC"?hours(xcNight):""}</td><td>{item.routeFrom||""}</td><td>{item.routeTo||""}</td></tr>;
   };
   useEffect(()=>{
     const done=()=>setPrinting(false);
