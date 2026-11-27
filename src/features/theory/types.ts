@@ -13,6 +13,7 @@ export type TheoryCohort={
 export type TheorySession={
   id:string;
   courseTemplateId?:string;
+  courseSessionTemplateId?:string;
   courseNumber?:string;
   title:string;
   program:string;

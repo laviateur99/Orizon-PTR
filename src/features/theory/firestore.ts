@@ -10,7 +10,7 @@ const strings=(value:unknown)=>Array.isArray(value)?value.filter((item):item is 
 const attendance=(value:unknown)=>value&&typeof value==="object"?Object.fromEntries(Object.entries(value).filter(([,status])=>status==="Présent"||status==="Absent")) as Record<string,"Présent"|"Absent">:{};
 const withoutUndefined=(value:Record<string,unknown>)=>Object.fromEntries(Object.entries(value).filter(([,item])=>item!==undefined));
 const mapCohort=(id:string,data:DocumentData):TheoryCohort=>({id,name:text(data.name),program:text(data.program),studentIds:strings(data.studentIds),...(data.theoryCourseType==="PPL"||data.theoryCourseType==="CPL"||data.theoryCourseType==="OTHER"?{theoryCourseType:data.theoryCourseType}:{})});
-const mapSession=(id:string,data:DocumentData):TheorySession=>({id,courseTemplateId:text(data.courseTemplateId)||undefined,courseNumber:text(data.courseNumber)||undefined,title:text(data.title),program:text(data.program),topic:text(data.topic),date:text(data.date),startTime:text(data.startTime),endTime:text(data.endTime),instructorId:text(data.instructorId),instructorName:text(data.instructorName),roomId:text(data.roomId),roomName:text(data.roomName),cohortId:text(data.cohortId),cohortName:text(data.cohortName),studentIds:strings(data.studentIds),studentNames:strings(data.studentNames),additionalStudentIds:strings(data.additionalStudentIds),additionalParticipantsVersion:typeof data.additionalParticipantsVersion==="number"?data.additionalParticipantsVersion:undefined,attendance:attendance(data.attendance),status:(text(data.status)||"Planifiée") as TheorySession["status"],notes:text(data.notes)});
+const mapSession=(id:string,data:DocumentData):TheorySession=>({id,courseTemplateId:text(data.courseTemplateId)||undefined,courseSessionTemplateId:text(data.courseSessionTemplateId)||undefined,courseNumber:text(data.courseNumber)||undefined,title:text(data.title),program:text(data.program),topic:text(data.topic),date:text(data.date),startTime:text(data.startTime),endTime:text(data.endTime),instructorId:text(data.instructorId),instructorName:text(data.instructorName),roomId:text(data.roomId),roomName:text(data.roomName),cohortId:text(data.cohortId),cohortName:text(data.cohortName),studentIds:strings(data.studentIds),studentNames:strings(data.studentNames),additionalStudentIds:strings(data.additionalStudentIds),additionalParticipantsVersion:typeof data.additionalParticipantsVersion==="number"?data.additionalParticipantsVersion:undefined,attendance:attendance(data.attendance),status:(text(data.status)||"Planifiée") as TheorySession["status"],notes:text(data.notes)});
 export function subscribeTheoryCohorts(next:(values:TheoryCohort[])=>void,error:(value:FirestoreError)=>void):Unsubscribe{return onSnapshot(collection(db,"theoryCohorts"),snapshot=>next(snapshot.docs.map(item=>mapCohort(item.id,item.data()))),error);}
 export function subscribeTheorySessions(next:(values:TheorySession[])=>void,error:(value:FirestoreError)=>void):Unsubscribe{return onSnapshot(collection(db,"theorySessions"),snapshot=>next(snapshot.docs.map(item=>mapSession(item.id,item.data()))),error);}
 export function subscribeTheorySessionsForStudent(studentId:string,next:(values:TheorySession[])=>void,error:(value:FirestoreError)=>void):Unsubscribe{return onSnapshot(query(collection(db,"theorySessions"),where("studentIds","array-contains",studentId)),snapshot=>next(snapshot.docs.map(item=>mapSession(item.id,item.data()))),error);}
@@ -44,19 +44,25 @@ export async function assignStudentToTheoryCohort(studentId:string,cohortId:stri
   await batch.commit();
 }
 const minutes=(value:string)=>{const[hour,minute]=value.split(":").map(Number);return hour*60+minute;};
-export async function saveTheorySession(value:TheorySession){
-  const event:SchedulerEvent={
+const theorySessionEvent=(value:TheorySession):SchedulerEvent=>({
     id:`theory-${value.id}`,theoreticalSessionId:value.id,date:value.date,resourceId:value.instructorId,
     instructorId:value.instructorId,roomId:value.roomId||undefined,participantStudentIds:value.studentIds,participantStudentNames:value.studentNames,theoryAttendance:value.attendance,
     type:"Cours théorique",reservationType:"Ground",startMinutes:minutes(value.startTime),endMinutes:minutes(value.endTime),
     title:`Théorie — ${value.title}`,notes:[value.topic,value.cohortName,value.notes].filter(Boolean).join(" · "),
     groundTimeHours:value.status==="Complétée"?Math.round((minutes(value.endTime)-minutes(value.startTime))/6)/10:undefined,
     status:value.status==="Complétée"?"Complété":value.status==="Annulée"?"Annulé":"Planifié"
-  };
+});
+export async function saveTheorySessions(values:TheorySession[]){
   const batch=writeBatch(db);
-  batch.set(doc(db,"theorySessions",value.id),{...withoutUndefined(value as unknown as Record<string,unknown>),additionalStudentIds:value.additionalStudentIds||[],additionalParticipantsVersion:2,updatedAt:serverTimestamp()},{merge:true});
-  batch.set(doc(db,"reservations",event.id),withSchoolOrg({...schedulerEventPayload(event),updatedAt:serverTimestamp()}),{merge:true});
+  values.forEach(value=>{
+    const event=theorySessionEvent(value);
+    batch.set(doc(db,"theorySessions",value.id),{...withoutUndefined(value as unknown as Record<string,unknown>),additionalStudentIds:value.additionalStudentIds||[],additionalParticipantsVersion:2,updatedAt:serverTimestamp()},{merge:true});
+    batch.set(doc(db,"reservations",event.id),withSchoolOrg({...schedulerEventPayload(event),updatedAt:serverTimestamp()}),{merge:true});
+  });
   await batch.commit();
+}
+export async function saveTheorySession(value:TheorySession){
+  await saveTheorySessions([value]);
 }
 export async function deleteTheorySession(value:TheorySession){
   await Promise.all([deleteDoc(doc(db,"theorySessions",value.id)),deleteDoc(doc(db,"reservations",`theory-${value.id}`))]);
