@@ -208,12 +208,24 @@ export function PTRPrintPage({studentId}:{studentId:string}){
     if(!isDemoStudent)return entries;
     const seen=new Set<string>();
     return entries.flatMap(item=>{
-      const lesson=lessons.find(value=>value.id===item.lessonPlanId||value.lessonPlanId===item.lessonPlanId);
-      const officialLesson=lesson?officialLessonDefinition(lesson,student):undefined;
-      const lessonNumber=officialLessonNumber(officialLesson,item);
-      const componentIndexMatch=item.lessonComponentId?.match(/::(\d+)$/)||item.id.match(/^demo-complete-\d{3}-(\d+)$/);
-      const componentIndex=componentIndexMatch?Number(componentIndexMatch[1]):-1;
-      const component=componentIndex>=0?officialLesson?.components?.[componentIndex]:undefined;
+      const canonicalIdMatch=item.id.match(/^demo-complete-(\d{3})-(\d+)$/);
+      const lessonNumberMatch=item.lessonPlanId.match(/-L?(\d+)(?:-|$)/i)||item.lessonPlanId.match(/-(\d+)$/)||item.title.match(/Leçon\s+(\d+)/i);
+      const lessonNumber=canonicalIdMatch?Number(canonicalIdMatch[1]):lessonNumberMatch?Number(lessonNumberMatch[1]):undefined;
+      const programLesson=lessonNumber===undefined?undefined:ATPA_PROGRAM.lessons.find(value=>value.number===lessonNumber);
+      const zeroBasedMatch=item.lessonComponentId?.match(/::(\d+)$/);
+      const oneBasedMatch=item.lessonComponentId?.match(/-(\d+)$/);
+      let componentIndex=canonicalIdMatch?Number(canonicalIdMatch[2]):zeroBasedMatch?Number(zeroBasedMatch[1]):oneBasedMatch?Number(oneBasedMatch[1])-1:-1;
+      let component=componentIndex>=0?programLesson?.components?.[componentIndex]:undefined;
+      if(!component&&programLesson){
+        const itemTitle=normalized(item.title);
+        const candidates=programLesson.components.filter(value=>{
+          const isDev=Number(value.hours.dev||0)>0;
+          const isFlight=Number(value.hours.doubleCommande||0)+Number(value.hours.solo||0)>0;
+          return item.type==="Simulateur"?isDev:isFlight;
+        });
+        component=candidates.find(value=>{const title=normalized(value.title);return title&&itemTitle&&(itemTitle.includes(title)||title.includes(itemTitle));})||(candidates.length===1?candidates[0]:undefined);
+        componentIndex=component?programLesson.components.indexOf(component):-1;
+      }
       if(!component)return[item];
       const dev=Number(component.hours.dev||0);
       const double=Number(component.hours.doubleCommande||0);
@@ -231,7 +243,7 @@ export function PTRPrintPage({studentId}:{studentId:string}){
       const scale=(value:number|undefined)=>currentTotal>0?Math.round(Number(value||0)/currentTotal*flight*10)/10:0;
       return[{...item,type:role==="PIC"?"Solo":"Double commande",flightCrewRole:role,dayHours:day,nightHours:night,ftdHours:0,instrumentAircraftHours:scale(item.instrumentAircraftHours),crossCountryDayHours:scale(item.crossCountryDayHours),crossCountryNightHours:scale(item.crossCountryNightHours)}];
     });
-  },[completed,isDemoStudent,lessons,student]);
+  },[completed,isDemoStudent]);
   const flightPages=useMemo(()=>chunkItems(flightEntries,22),[flightEntries]);
   const groundRegisterEntries=useMemo(()=>[
     ...theoryRows.map(item=>({id:`theory-${item.id}`,date:item.date,title:item.title,detail:item.topic,instructorName:item.instructorName,status:item.attendance[studentId]||"Non consignée",hours:item.attendance[studentId]==="Présent"?duration(item.startTime,item.endTime):0})),
