@@ -236,25 +236,16 @@ async function normalizeCompletedDemoFlightHours() {
   });
   const targetGroundTenths = Math.round(ATPA_PROGRAM.lessons.flatMap(lesson => lesson.components)
     .reduce((total, component) => total + Number(component.hours.sol || 0), 0) * 10);
-  const groundHours = grounds.map(item => {
-    const data = item.data();
-    const stored = Number(data.groundTimeHours);
-    return Number.isFinite(stored) && stored > 0
-      ? stored
-      : Math.max(0, (Number(data.endMinutes || 0) - Number(data.startMinutes || 0)) / 60);
-  });
-  const groundTotal = groundHours.reduce((sum, value) => sum + value, 0);
-  if (grounds.length && groundTotal > 0) {
-    const exact = groundHours.map(value => value / groundTotal * targetGroundTenths);
-    const assigned = exact.map(value => Math.floor(value));
-    let groundRemaining = targetGroundTenths - assigned.reduce((sum, value) => sum + value, 0);
-    exact.map((value, index) => ({ index, fraction: value - Math.floor(value) }))
-      .sort((a, b) => b.fraction - a.fraction)
-      .forEach(item => { if (groundRemaining > 0) { assigned[item.index] += 1; groundRemaining -= 1; } });
+  if (grounds.length) {
     for (let start = 0; start < grounds.length; start += BATCH_LIMIT) {
       const batch = writeBatch(db);
-      grounds.slice(start, start + BATCH_LIMIT).forEach((item, offset) => {
-        const credited = assigned[start + offset] / 10;
+      grounds.slice(start, start + BATCH_LIMIT).forEach(item => {
+        const data=item.data();
+        const resolved=demoReservationComponent(item);
+        const officialHours=Number(resolved?.component.hours.sol||0);
+        const stored=Number(data.groundTimeHours);
+        const scheduled=Math.max(0,(Number(data.endMinutes||0)-Number(data.startMinutes||0))/60);
+        const credited=officialHours>0?officialHours:Number.isFinite(stored)&&stored>0?stored:scheduled;
         batch.set(item.ref, { groundTimeHours: credited, actualDurationHours: credited, updatedAt: serverTimestamp() }, { merge: true });
       });
       await batch.commit();
