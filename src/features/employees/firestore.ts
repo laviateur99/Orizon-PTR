@@ -189,7 +189,7 @@ export async function savePayrollClassRate(value:PayrollClassRate,updatedBy:stri
 const mapTraining=(id:string,data:DocumentData):EmployeeTrainingRecord=>({
  id,employeeId:text(data.employeeId),employeeName:text(data.employeeName),employeeRole:text(data.employeeRole),subjectId:text(data.subjectId),subject:text(data.subject),
  completedDate:text(data.completedDate),validityYears:number(data.validityYears),expiryDate:text(data.expiryDate),trainer:text(data.trainer),notes:text(data.notes),
- recordedBy:text(data.recordedBy),recordedAt:text(data.recordedAt)
+ recordedBy:text(data.recordedBy),recordedAt:text(data.recordedAt),archived:data.archived===true,archivedAt:text(data.archivedAt)||undefined,archivedBy:text(data.archivedBy)||undefined
 });
 export function subscribeEmployeeTraining(employeeId:string|undefined,next:(values:EmployeeTrainingRecord[])=>void,error:(value:FirestoreError)=>void):Unsubscribe{
  const reference=employeeId?query(collection(db,"employeeTraining"),where("employeeId","==",employeeId)):collection(db,"employeeTraining");
@@ -197,6 +197,24 @@ export function subscribeEmployeeTraining(employeeId:string|undefined,next:(valu
 }
 export async function saveEmployeeTraining(value:EmployeeTrainingRecord){await setDoc(doc(db,"employeeTraining",value.id),{...value,updatedAtServer:serverTimestamp()});}
 export async function deleteEmployeeTraining(id:string){await deleteDoc(doc(db,"employeeTraining",id));}
+export async function archiveEmployeeProfile(employeeId:string,archivedBy:string){
+ const records=await getDocs(query(collection(db,"employeeTraining"),where("employeeId","==",employeeId)));
+ if(records.empty)throw new Error("Aucune fiche employé à archiver.");
+ const batch=writeBatch(db),archivedAt=new Date().toISOString();
+ records.docs.forEach(item=>batch.update(item.ref,{archived:true,archivedAt,archivedBy,updatedAtServer:serverTimestamp()}));
+ await batch.commit();
+}
+export async function restoreEmployeeProfile(employeeId:string){
+ const records=await getDocs(query(collection(db,"employeeTraining"),where("employeeId","==",employeeId))),batch=writeBatch(db);
+ records.docs.forEach(item=>batch.update(item.ref,{archived:false,archivedAt:deleteField(),archivedBy:deleteField(),updatedAtServer:serverTimestamp()}));
+ await batch.commit();
+}
+export async function permanentlyDeleteArchivedEmployeeProfile(employeeId:string){
+ const records=await getDocs(query(collection(db,"employeeTraining"),where("employeeId","==",employeeId)));
+ if(records.empty)throw new Error("Cette fiche n’existe plus.");
+ if(records.docs.some(item=>item.data().archived!==true))throw new Error("Seule une fiche archivée peut être supprimée définitivement.");
+ const batch=writeBatch(db);records.docs.forEach(item=>batch.delete(item.ref));await batch.commit();
+}
 
 const mapAircraftQualification=(id:string,data:DocumentData):EmployeeAircraftQualification=>({
  id,employeeId:text(data.employeeId),aircraftType:text(data.aircraftType),qualificationType:text(data.qualificationType)==="flight"?"flight":"aircraft",qualificationName:text(data.qualificationName),completedAt:text(data.completedAt)||undefined,expiresAt:text(data.expiresAt)||undefined,status:text(data.status)==="not-applicable"?"not-applicable":"valid",notes:text(data.notes),source:"employee-aircraft-qualification",createdBy:actor(data.createdBy),createdAt:text(data.createdAt),updatedBy:actor(data.updatedBy),updatedAt:text(data.updatedAt)

@@ -34,7 +34,7 @@ const qualification=(employeeId:string,name:string,source:EmployeeQualification[
 export function buildStaffRows(instructors:Instructor[],documents:InstructorDocument[],records:EmployeeTrainingRecord[],leaves:EmployeeLeave[],subjects:readonly TrainingSubject[],aircraftQualifications:EmployeeAircraftQualification[]=[],compliance:EmployeeComplianceRecord[]=[],today=new Date().toISOString().slice(0,10)):StaffRow[]{
  const people=new Map<string,{id:string;name:string;role:string;classLevel:string;status:string}>();
  instructors.forEach(item=>people.set(item.id,{id:item.id,name:`${item.firstName} ${item.lastName}`.trim(),role:"Instructeur",classLevel:item.classLevel,status:item.status}));
- records.forEach(item=>{if(!people.has(item.employeeId))people.set(item.employeeId,{id:item.employeeId,name:item.employeeName,role:item.employeeRole||"Autre",classLevel:"—",status:"Non consigné"})});
+ records.forEach(item=>{if(!people.has(item.employeeId))people.set(item.employeeId,{id:item.employeeId,name:item.employeeName,role:item.employeeRole||"Autre",classLevel:"—",status:records.some(record=>record.employeeId===item.employeeId&&record.archived)?"Inactif":"Non consigné"})});
  return[...people.values()].map(person=>{
   const isInstructor=person.role==="Instructeur";
   const docs=documents.filter(item=>item.instructorId===person.id).map(item=>qualification(person.id,documentName(item.type),"instructor-document",today,item.expiryDate,undefined,item.id)).filter(item=>!["Médical","IFR","PA31","C172","C152","PPC"].includes(item.qualificationName));

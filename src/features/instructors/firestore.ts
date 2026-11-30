@@ -1,6 +1,6 @@
 import {
-  addDoc, collection, doc, getDoc, onSnapshot, serverTimestamp,
-  setDoc, updateDoc, where, query, type DocumentData, type FirestoreError, type Unsubscribe
+  addDoc, collection, doc, getDoc, getDocs, onSnapshot, serverTimestamp,
+  setDoc, updateDoc, where, query, writeBatch, type DocumentData, type FirestoreError, type Unsubscribe
 } from "firebase/firestore";
 import { db } from "@/services/firebase/client";
 import type { Instructor, InstructorDocument } from "./types";
@@ -70,6 +70,22 @@ export async function archiveInstructor(id:string,actorName:string,employeeName=
 }
 export async function restoreInstructor(id:string){
   await updateDoc(doc(db,"instructors",id),{status:"Actif",active:true,archivedAt:"",archivedBy:"",updatedAt:serverTimestamp()});
+}
+
+export async function permanentlyDeleteArchivedInstructor(id:string){
+  const reference=doc(db,"instructors",id),current=await getDoc(reference);
+  if(!current.exists())throw new Error("Cette fiche n’existe plus.");
+  if(mapInstructor(current.id,current.data()).status!=="Inactif")throw new Error("Seule une fiche archivée peut être supprimée définitivement.");
+  const[documents,training]=await Promise.all([
+    getDocs(query(collection(db,"instructorDocuments"),where("instructorId","==",id))),
+    getDocs(query(collection(db,"employeeTraining"),where("employeeId","==",id)))
+  ]);
+  if(documents.size+training.size+1>500)throw new Error("Cette fiche contient trop d’éléments pour être supprimée en une seule opération.");
+  const batch=writeBatch(db);
+  documents.docs.forEach(item=>batch.delete(item.ref));
+  training.docs.forEach(item=>batch.delete(item.ref));
+  batch.delete(reference);
+  await batch.commit();
 }
 
 export function subscribeInstructorDocuments(instructorId:string,h:LiveHandlers<InstructorDocument>):Unsubscribe {

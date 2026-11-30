@@ -77,4 +77,5 @@ export type EmployeeTrainingRecord={
  id:string;employeeId:string;employeeName:string;employeeRole:string;subjectId:string;subject:string;
  completedDate:string;validityYears:number;expiryDate:string;trainer:string;notes:string;
  recordedBy:string;recordedAt:string;
+ archived?:boolean;archivedAt?:string;archivedBy?:string;
 };
