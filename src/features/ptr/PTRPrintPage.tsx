@@ -71,6 +71,17 @@ function chunkItems<T>(items:T[],size:number){
   for(let index=0;index<items.length;index+=size)chunks.push(items.slice(index,index+size));
   return chunks.length?chunks:[[]];
 }
+function compactLessonNumbers(values:number[]){
+  const numbers=[...new Set(values)].sort((a,b)=>a-b);
+  const ranges:string[]=[];
+  for(let index=0;index<numbers.length;index++){
+    const start=numbers[index];
+    let end=start;
+    while(index+1<numbers.length&&numbers[index+1]===end+1){end=numbers[++index];}
+    ranges.push(start===end?`PL${start}`:`PL${start}–PL${end}`);
+  }
+  return ranges.join(", ");
+}
 type FlightTotals={dayDual:number;dayPic:number;nightDual:number;nightPic:number;instrumentAircraft:number;ftd:number;xcDayDual:number;xcDayPic:number;xcNightDual:number;xcNightPic:number};
 type TheorySticker={id:string;total:number;training:string;regulation:string;subjects:Array<[string,number,string?]>};
 const SESSION_ONE_STICKER:TheorySticker={id:"session-1-aec",total:165,training:"pilote privé dans un cours intégré",regulation:"RAC 421.26 (3) Connaissances et RAC 426.75 Exigences — cours intégré",subjects:[["Règlement de l’aviation canadien",6],["Aérodynamique et mécanique du vol",6],["Météorologie",9],["Cellules, moteurs et systèmes",9],["Instruments de vol",6],["Théorie de la radio et de l’électronique",9],["Navigation",6],["Opérations aériennes",9],["Conditions de délivrance des licences",3],["Facteurs humains incluant la prise de décisions du pilote",6],["Connaissances générales et autres",96]]};
@@ -218,6 +229,7 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
     const officialHours=Number(officialComponent?.hours.sol||0);
     return{
       ...item,
+      lessonNumber:Number(lessonNumber)||undefined,
       displayTitle:`${lessonNumber?`PL${lessonNumber} — `:""}${title}`,
       officialKey:`${lessonNumber||item.lessonPlanId}::${normalized(officialComponent?.title||title)}`,
       instructorName:instructors.find(value=>value.id===item.instructorId)?.name||"Instructeur",
@@ -228,6 +240,25 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
     const seen=new Set<string>();
     return details.filter(item=>{if(seen.has(item.officialKey))return false;seen.add(item.officialKey);return true;});
   },[preparatoryGroundRows,lessons,student,instructors,isDemoStudent]);
+  const preparatoryGroundSummaries=useMemo(()=>{
+    const hasAdvancedTheory=theoryRows.some(item=>!["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""));
+    const stages=[
+      {label:"PPL",matches:(number:number)=>number<=38},
+      {label:"CPL",matches:(number:number)=>number>=39}
+    ].filter(item=>item.label!=="CPL"||stage==="CPL"||(stage==="FULL"&&hasAdvancedTheory));
+    return stages.map(({label,matches})=>{
+      const rows=preparatoryGroundDetails.filter(item=>item.lessonNumber!==undefined&&matches(item.lessonNumber));
+      const dates=rows.map(item=>item.date).filter(Boolean).sort();
+      return{
+        label,
+        lessonNumbers:compactLessonNumbers(rows.map(item=>item.lessonNumber as number)),
+        sessionCount:rows.length,
+        totalHours:Math.round(rows.reduce((sum,item)=>sum+Number(item.hours||0),0)*10)/10,
+        firstDate:dates[0]||"",
+        lastDate:dates.at(-1)||""
+      };
+    }).filter(item=>item.sessionCount>0);
+  },[preparatoryGroundDetails,theoryRows,stage]);
   const flightEntries=useMemo(()=>{
     const entries=isDemoStudent?completed:completed.filter(item=>["Double commande","Solo","Simulateur"].includes(item.type));
     if(!isDemoStudent)return entries;
@@ -433,6 +464,17 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
       </PrintSheet>;
     }):<PrintSheet number="3" title="Sommaire de la formation théorique" subtitle="Ground School Training Summary" referenceDetail="Aucune attestation">
       <div className="theory-sticker-sheet single"><p>{stage==="LOISIR"?"Les présences de formation théorique pertinentes sont consignées au dossier. Aucune attestation de licence PPL n’est appliquée au PTR loisir.":"Aucune formation théorique complétée."}</p></div>
+    </PrintSheet>}
+
+    {preparatoryGroundSummaries.length>0&&<PrintSheet number="3" title="Sommaire des leçons préparatoires au sol" subtitle="Preparatory Ground Instruction Summary" referenceDetail="Leçons préparatoires complétées">
+      <p className="print-note preparatory-ground-intro">Les inscriptions ci-dessous résument uniquement les leçons préparatoires au sol complétées et consignées à l’horaire. Les plans de leçon détaillés demeurent au dossier électronique de l’élève.</p>
+      <table className="print-table preparatory-ground-summary"><thead><tr><th>Étape</th><th>Plans de leçon complétés</th><th>Séances</th><th>Période couverte</th><th>Temps total</th></tr></thead><tbody>
+        {preparatoryGroundSummaries.map(item=><tr key={item.label}><td><b>{item.label}</b></td><td>{item.lessonNumbers}</td><td>{item.sessionCount}</td><td>{item.firstDate}{item.lastDate&&item.lastDate!==item.firstDate?` au ${item.lastDate}`:""}</td><td><b>{item.totalHours.toFixed(1)} h</b></td></tr>)}
+      </tbody><tfoot><tr><th colSpan={4}>Total des leçons préparatoires au sol</th><th>{preparatoryGroundSummaries.reduce((sum,item)=>sum+item.totalHours,0).toFixed(1)} h</th></tr></tfoot></table>
+      <div className="record-page-certifications preparatory-ground-certifications">
+        <div className="ground-instruction-certification"><SummaryCertification title="Certification du sommaire — Instructeur" name={groundInstructorCertification?.instructorName||""} date={groundInstructorCertification?.date||groundInstructorCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundInstructorCertification?.instructorSignature||""}/></div>
+        <div className="ground-instruction-certification"><SummaryCertification title="Certification du sommaire — Élève" name={fullName(student)} date={groundStudentCertification?.date||groundStudentCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundStudentCertification?.studentSignature||""}/></div>
+      </div>
     </PrintSheet>}
 
     {flightPages.map((page,pageIndex)=>{
