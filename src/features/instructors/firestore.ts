@@ -88,6 +88,23 @@ export async function permanentlyDeleteArchivedInstructor(id:string){
   await batch.commit();
 }
 
+export async function mergeInstructorProfiles(sourceId:string,targetId:string){
+  if(sourceId===targetId)throw new Error("Les deux fiches sont identiques.");
+  const[source,target,documents,training]=await Promise.all([
+    getDoc(doc(db,"instructors",sourceId)),getDoc(doc(db,"instructors",targetId)),
+    getDocs(query(collection(db,"instructorDocuments"),where("instructorId","==",sourceId))),
+    getDocs(query(collection(db,"employeeTraining"),where("employeeId","==",sourceId)))
+  ]);
+  if(!source.exists()||!target.exists())throw new Error("Une des fiches instructeur n’existe plus.");
+  if(documents.size+training.size+2>500)throw new Error("Ces fiches contiennent trop d’éléments pour être fusionnées en une seule opération.");
+  const batch=writeBatch(db),mergedAt=new Date().toISOString(),targetInstructor=mapInstructor(target.id,target.data()),targetName=`${targetInstructor.firstName} ${targetInstructor.lastName}`.trim();
+  documents.docs.forEach(item=>batch.update(item.ref,{instructorId:targetId,mergedFromInstructorId:sourceId,mergedAt,updatedAt:serverTimestamp()}));
+  training.docs.forEach(item=>batch.update(item.ref,{employeeId:targetId,employeeName:targetName,employeeRole:"Instructeur",mergedFromEmployeeId:sourceId,mergedAt,updatedAtServer:serverTimestamp()}));
+  batch.update(target.ref,{mergedInstructorIds:[...new Set([...(Array.isArray(target.data().mergedInstructorIds)?target.data().mergedInstructorIds:[]),sourceId])],updatedAt:serverTimestamp()});
+  batch.delete(source.ref);
+  await batch.commit();
+}
+
 export function subscribeInstructorDocuments(instructorId:string,h:LiveHandlers<InstructorDocument>):Unsubscribe {
   const q=query(collection(db,"instructorDocuments"),where("instructorId","==",instructorId));
   return onSnapshot(q,snap=>h.next(snap.docs.map(x=>{const d=x.data();return{
