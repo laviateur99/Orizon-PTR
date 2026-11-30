@@ -17,11 +17,11 @@ export function StudentTheoryRecordPanel({studentId,selfService}:{studentId:stri
   const renderRecord=(title:string,items:TheorySession[])=>{
     const completed=items.filter(item=>item.status==="Complétée"),present=completed.filter(item=>item.attendance[studentId]==="Présent"),absent=completed.filter(item=>item.attendance[studentId]==="Absent");
     const hours=present.reduce((total,item)=>total+duration(item),0);
-    return <section className="card student-theory-record">
-      <header><div><span>Registre individuel</span><h3>{title}</h3></div><div className="theory-record-metrics"><strong>{hours.toFixed(1)} h</strong><small>{present.length} présence(s) · {absent.length} absence(s)</small></div></header>
+    return <details className="card student-theory-record collapsible-record" open>
+      <summary><div><span>Registre individuel</span><h3>{title}</h3></div><div className="theory-record-metrics"><strong>{hours.toFixed(1)} h</strong><small>{present.length} présence(s) · {absent.length} absence(s)</small></div><b className="record-toggle" aria-hidden="true">⌄</b></summary>
       <div className="student-theory-list">{items.map(item=>{const status=item.status==="Complétée"?(item.attendance[studentId]||"Non consignée"):item.status;return <article className={status==="Présent"?"present":status==="Absent"?"absent":""} key={item.id}><div><strong>{item.date} · {item.startTime}–{item.endTime} — {item.title}</strong><span>{item.instructorName} · {item.roomName||"Local non précisé"}{item.topic?` · ${item.topic}`:""}</span></div><div><b>{status}</b><small>{status==="Présent"?`${duration(item).toFixed(1)} h créditée(s)`:status==="Absent"?"0 h créditée":"—"}</small></div></article>})}{!items.length&&<p>Aucune inscription dans ce registre.</p>}</div>
-    </section>;
+    </details>;
   };
   const preparatory=ordered.filter(isPreparatory),theory=ordered.filter(item=>!isPreparatory(item));
-  return <>{error&&<div className="notice error">{error}</div>}{renderRecord("Formation théorique",theory)}{renderRecord("Leçons préparatoires",preparatory)}</>;
+  return <>{error&&<div className="notice error">{error}</div>}{renderRecord("Formation théorique",theory)}{renderRecord("Programme intégré — Leçons préparatoires",preparatory)}</>;
 }
