@@ -6,7 +6,8 @@ import type{TheorySession}from"./types";
 const minutes=(value:string)=>{const match=value.match(/^(\d{1,2}):(\d{2})$/);return match?Number(match[1])*60+Number(match[2]):0;};
 const duration=(session:TheorySession)=>Math.max(0,Math.round((minutes(session.endTime)-minutes(session.startTime))/6)/10);
 const normalized=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-const isPreparatory=(session:TheorySession)=>session.courseTemplateId==="aec-ppl-preparatory"||normalized(session.program).includes("lecons preparatoires");
+const isAssessment=(session:TheorySession)=>/\bexamen\b|\bevaluation\b/.test(normalized(`${session.title} ${session.topic||""}`));
+const isPreparatory=(session:TheorySession)=>!isAssessment(session)&&(session.courseTemplateId==="aec-ppl-preparatory"||normalized(session.program).includes("lecons preparatoires"));
 export function StudentTheoryRecordPanel({studentId,selfService}:{studentId:string;selfService?:boolean}){
   const[sessions,setSessions]=useState<TheorySession[]>([]),[error,setError]=useState("");
   useEffect(()=>selfService
