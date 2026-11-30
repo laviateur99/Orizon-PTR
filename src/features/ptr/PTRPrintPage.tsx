@@ -188,7 +188,7 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
   const allCompleted=useMemo(()=>reservations.filter(item=>item.status==="Complété").sort((a,b)=>a.date.localeCompare(b.date)),[reservations]);
   const completed=useMemo(()=>allCompleted.filter(item=>includedInStage(lessonNumberFor(reservationLesson.get(item.id),item),stage)),[allCompleted,reservationLesson,stage]);
   const previousStageCompleted=useMemo(()=>stage==="CPL"?allCompleted.filter(item=>{const number=lessonNumberFor(reservationLesson.get(item.id),item);return number!==undefined&&number<=38&&["Double commande","Solo","Simulateur"].includes(item.type);}):[],[allCompleted,reservationLesson,stage]);
-  const theoryRows=useMemo(()=>theory.filter(item=>item.status==="Complétée"&&(stage==="FULL"||(stage==="LOISIR"||stage==="PPL")?["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""):!["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""))).sort((a,b)=>a.date.localeCompare(b.date)),[theory,stage]);
+  const theoryRows=useMemo(()=>theory.filter(item=>item.status==="Complétée"&&(stage==="FULL"||((stage==="LOISIR"||stage==="PPL")?["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""):!["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||"")))).sort((a,b)=>a.date.localeCompare(b.date)),[theory,stage]);
   const preparatoryGroundRows=useMemo(()=>completed.filter(item=>item.type==="Sol"),[completed]);
   const lessonMap=useMemo(()=>new Map(lessons.map(item=>[item.id,officialLessonDefinition(item,student)])),[lessons,student]);
   const isDemoStudent=studentId.startsWith("demo-")||normalized(fullName(student)).includes("demonstration");
@@ -274,12 +274,12 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
   const theoryStickers=useMemo(()=>{
     const present=theoryRows.filter(item=>item.attendance[studentId]==="Présent"),program=normalized(`${student?.program||""} ${student?.programType||""} ${student?.trainingProgramName||""}`);
     if(!present.length)return[];
-    const integrated=/integre|atp/.test(program),professional=/cpl|professionnel/.test(program);
+    const integrated=/integre|atp/.test(program),professional=/cpl|professionnel/.test(program),advanced=present.some(item=>!["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""));
     if(stage==="LOISIR")return[];
     if(stage==="PPL")return[integrated?SESSION_ONE_STICKER:PPL_MODULAR_STICKER];
     if(stage==="CPL")return[integrated?(/atp/.test(program)?ATP_STICKER:CPL_INTEGRATED_STICKER):CPL_MODULAR_STICKER];
-    if(integrated&&/atp/.test(program))return[SESSION_ONE_STICKER,ATP_STICKER];
-    if(integrated)return[SESSION_ONE_STICKER,CPL_INTEGRATED_STICKER];
+    if(integrated&&/atp/.test(program))return advanced?[SESSION_ONE_STICKER,ATP_STICKER]:[SESSION_ONE_STICKER];
+    if(integrated)return advanced?[SESSION_ONE_STICKER,CPL_INTEGRATED_STICKER]:[SESSION_ONE_STICKER];
     return[professional?CPL_MODULAR_STICKER:PPL_MODULAR_STICKER];
   },[theoryRows,studentId,student,stage]);
   const sortedEvaluations=useMemo(()=>evaluations.filter(item=>{
