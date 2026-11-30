@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { archiveInstructor, saveInstructor, subscribeInstructor, subscribeInstructors } from "./firestore";
 import type { Instructor, InstructorClass, InstructorStatus } from "./types";
+import { subscribeEmployeeTraining } from "@/features/employees/firestore";
+import type { EmployeeTrainingRecord } from "@/features/employees/types";
 import { DutyRestPanel } from "@/features/duty/DutyRestPanel";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { InstructorPinPanel } from "./InstructorPinPanel";
@@ -27,7 +29,8 @@ const emptyInstructor = ():Instructor => ({
 export function InstructorsPage(){
   const{profile}=useAuth();
   const restricted=profile?.role==="Instructeur";
-  const [items,setItems]=useState<Instructor[]>([]);
+  const [persistedItems,setPersistedItems]=useState<Instructor[]>([]);
+  const [trainingRecords,setTrainingRecords]=useState<EmployeeTrainingRecord[]>([]);
   const [query,setQuery]=useState("");
   const [sortBy,setSortBy]=useState<"name"|"nameDesc"|"class"|"status">("name");
   const [editing,setEditing]=useState<Instructor|null>(null);
@@ -38,13 +41,49 @@ export function InstructorsPage(){
   const [classEffectiveDate,setClassEffectiveDate]=useState(new Date().toISOString().slice(0,10));
 
   useEffect(()=>{
-    setItems([]);
+    setPersistedItems([]);
     if(restricted){
       if(!profile?.linkedInstructorId)return;
-      return subscribeInstructor(profile.linkedInstructorId,value=>setItems(value?[value]:[]),value=>setError(value.message));
+      return subscribeInstructor(profile.linkedInstructorId,value=>setPersistedItems(value?[value]:[]),value=>setError(value.message));
     }
-    return subscribeInstructors({next:setItems,error:value=>setError(value.message)});
+    return subscribeInstructors({next:setPersistedItems,error:value=>setError(value.message)});
   },[restricted,profile?.linkedInstructorId]);
+
+  useEffect(()=>{
+    if(restricted){setTrainingRecords([]);return;}
+    return subscribeEmployeeTraining(undefined,setTrainingRecords,value=>setError(value.message));
+  },[restricted]);
+
+  const items=useMemo(()=>{
+    if(restricted)return persistedItems;
+    const known=new Set(persistedItems.map(item=>item.id));
+    const activeEmployees=new Map<string,EmployeeTrainingRecord>();
+    trainingRecords.forEach(record=>{
+      const normalizedRole=record.employeeRole.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+      if(record.archived||!normalizedRole.includes("instructeur")||!record.employeeId||known.has(record.employeeId))return;
+      activeEmployees.set(record.employeeId,record);
+    });
+    const linked=[...activeEmployees.values()].map(record=>{
+      const parts=record.employeeName.trim().split(/\s+/).filter(Boolean);
+      const firstName=parts.shift()||"Instructeur";
+      return {
+        id:record.employeeId,
+        firstName,
+        lastName:parts.join(" ")||"—",
+        email:"",
+        phone:"",
+        classLevel:"Classe 4" as InstructorClass,
+        classHistory:[],
+        status:"Actif" as InstructorStatus,
+        employeeNumber:"",
+        licenseNumber:"",
+        hiredDate:"",
+        birthDate:"",
+        notes:"Fiche liée automatiquement depuis la Vue du personnel."
+      } satisfies Instructor;
+    });
+    return [...persistedItems,...linked];
+  },[persistedItems,restricted,trainingRecords]);
 
   const filtered=useMemo(()=>{
     const needle=query.trim().toLowerCase();
@@ -73,7 +112,7 @@ export function InstructorsPage(){
       setMessage("La date d’entrée en vigueur de la nouvelle classe est obligatoire.");
       return;
     }
-    await saveInstructor(editing,items.some(item=>item.id===editing.id),classEffectiveDate);
+    await saveInstructor(editing,persistedItems.some(item=>item.id===editing.id),classEffectiveDate);
     setEditing(null);
     setMessage("Dossier instructeur enregistré.");
   }
