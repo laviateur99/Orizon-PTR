@@ -1,5 +1,5 @@
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, serverTimestamp,
+  addDoc, collection, doc, getDoc, onSnapshot, serverTimestamp,
   setDoc, updateDoc, where, query, type DocumentData, type FirestoreError, type Unsubscribe
 } from "firebase/firestore";
 import { db } from "@/services/firebase/client";
@@ -23,7 +23,9 @@ function mapInstructor(id:string, data:DocumentData):Instructor {
     licenseNumber: text(data.licenseNumber),
     hiredDate: text(data.hiredDate),
     birthDate: text(data.birthDate),
-    notes: text(data.notes)
+    notes: text(data.notes),
+    archivedAt:text(data.archivedAt),
+    archivedBy:text(data.archivedBy)
   };
 }
 
@@ -59,7 +61,12 @@ export async function saveInstructor(value:Instructor, exists:boolean, classEffe
   else await setDoc(ref,{...payload,createdAt:serverTimestamp()});
 }
 
-export async function deleteInstructor(id:string){ await deleteDoc(doc(db,"instructors",id)); }
+export async function archiveInstructor(id:string,actorName:string){
+  await updateDoc(doc(db,"instructors",id),{status:"Inactif",active:false,archivedAt:new Date().toISOString(),archivedBy:actorName,updatedAt:serverTimestamp()});
+}
+export async function restoreInstructor(id:string){
+  await updateDoc(doc(db,"instructors",id),{status:"Actif",active:true,archivedAt:"",archivedBy:"",updatedAt:serverTimestamp()});
+}
 
 export function subscribeInstructorDocuments(instructorId:string,h:LiveHandlers<InstructorDocument>):Unsubscribe {
   const q=query(collection(db,"instructorDocuments"),where("instructorId","==",instructorId));

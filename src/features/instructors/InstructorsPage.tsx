@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { deleteInstructor, saveInstructor, subscribeInstructor, subscribeInstructors } from "./firestore";
+import { archiveInstructor, restoreInstructor, saveInstructor, subscribeInstructor, subscribeInstructors } from "./firestore";
 import type { Instructor, InstructorClass, InstructorStatus } from "./types";
 import { DutyRestPanel } from "@/features/duty/DutyRestPanel";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -86,7 +86,7 @@ export function InstructorsPage(){
     {!restricted&&<div className="instructor-toolbar">
       <input placeholder="Rechercher un instructeur…" value={query} onChange={event=>setQuery(event.target.value)} />
       <select value={status} onChange={event=>setStatus(event.target.value as InstructorStatus|"Tous")}>
-        <option>Tous</option><option>Actif</option><option>Inactif</option><option>Congé</option>
+        <option>Tous</option><option>Actif</option><option value="Inactif">Anciens employés</option><option>Congé</option>
       </select>
       <select value={sortBy} onChange={event=>setSortBy(event.target.value as typeof sortBy)}>
         <option value="name">Nom (A-Z)</option><option value="nameDesc">Nom (Z-A)</option><option value="class">Classe</option><option value="status">Statut</option>
@@ -105,7 +105,8 @@ export function InstructorsPage(){
           <button className="button secondary small" onClick={()=>setDutyInstructor(item)}>Service/repos</button>
           <button className="button secondary small" onClick={()=>setPinInstructor(item)}>NIP</button>
           {!restricted&&<button className="button secondary small" onClick={()=>{setClassEffectiveDate(new Date().toISOString().slice(0,10));setEditing(item)}}>Modifier</button>}
-          {!restricted&&<button className="button danger small" onClick={async()=>{if(confirm(`Supprimer ${item.firstName} ${item.lastName}?`)){await deleteInstructor(item.id);setMessage("Instructeur supprimé.");}}}>Supprimer</button>}
+          {!restricted&&item.status!=="Inactif"&&<button className="button danger small" onClick={async()=>{if(confirm(`Archiver la fiche de ${item.firstName} ${item.lastName}? La fiche et tout son historique seront conservés dans Anciens employés.`)){await archiveInstructor(item.id,profile?.name||profile?.email||"Administration");setMessage("Fiche déplacée dans Anciens employés.");}}}>Archiver</button>}
+          {!restricted&&item.status==="Inactif"&&<button className="button small" onClick={async()=>{if(confirm(`Réactiver la fiche de ${item.firstName} ${item.lastName}?`)){await restoreInstructor(item.id);setMessage("Fiche employé réactivée.");}}}>Réactiver</button>}
         </div>
       </article>)}
       {!filtered.length&&<p>Aucun instructeur ne correspond aux filtres.</p>}

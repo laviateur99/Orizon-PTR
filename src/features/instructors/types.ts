@@ -16,6 +16,8 @@ export type Instructor = {
   hiredDate: string;
   birthDate: string;
   notes: string;
+  archivedAt?: string;
+  archivedBy?: string;
 };
 
 export type InstructorDocument = {
