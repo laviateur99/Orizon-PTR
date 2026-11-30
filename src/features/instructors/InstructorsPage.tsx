@@ -105,7 +105,7 @@ export function InstructorsPage(){
           <button className="button secondary small" onClick={()=>setDutyInstructor(item)}>Service/repos</button>
           <button className="button secondary small" onClick={()=>setPinInstructor(item)}>NIP</button>
           {!restricted&&<button className="button secondary small" onClick={()=>{setClassEffectiveDate(new Date().toISOString().slice(0,10));setEditing(item)}}>Modifier</button>}
-          {!restricted&&item.status!=="Inactif"&&<button className="button danger small" onClick={async()=>{if(confirm(`Archiver la fiche de ${item.firstName} ${item.lastName}? La fiche et tout son historique seront conservés dans Anciens employés.`)){await archiveInstructor(item.id,profile?.name||profile?.email||"Administration");setMessage("Fiche déplacée dans Anciens employés.");}}}>Archiver</button>}
+          {!restricted&&item.status!=="Inactif"&&<button className="button danger small" onClick={async()=>{if(confirm(`Archiver la fiche de ${item.firstName} ${item.lastName}? La fiche et tout son historique seront conservés dans Anciens employés.`)){await archiveInstructor(item.id,profile?.name||profile?.email||"Administration",`${item.firstName} ${item.lastName}`.trim());setMessage("Fiche déplacée dans Anciens employés.");}}}>Archiver</button>}
           {!restricted&&item.status==="Inactif"&&<button className="button small" onClick={async()=>{if(confirm(`Réactiver la fiche de ${item.firstName} ${item.lastName}?`)){await restoreInstructor(item.id);setMessage("Fiche employé réactivée.");}}}>Réactiver</button>}
         </div>
       </article>)}

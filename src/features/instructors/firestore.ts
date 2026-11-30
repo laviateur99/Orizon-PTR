@@ -61,8 +61,12 @@ export async function saveInstructor(value:Instructor, exists:boolean, classEffe
   else await setDoc(ref,{...payload,createdAt:serverTimestamp()});
 }
 
-export async function archiveInstructor(id:string,actorName:string){
-  await updateDoc(doc(db,"instructors",id),{status:"Inactif",active:false,archivedAt:new Date().toISOString(),archivedBy:actorName,updatedAt:serverTimestamp()});
+export async function archiveInstructor(id:string,actorName:string,employeeName=""){
+  const reference=doc(db,"instructors",id),current=await getDoc(reference),parts=employeeName.trim().split(/\s+/);
+  await setDoc(reference,{
+    ...(!current.exists()&&employeeName?{firstName:parts[0]||employeeName,lastName:parts.slice(1).join(" "),name:employeeName,classLevel:"Classe 4",classHistory:[],email:"",phone:"",employeeNumber:"",licenseNumber:"",hiredDate:"",birthDate:"",notes:"Fiche historique créée lors de l’archivage."}:{}),
+    status:"Inactif",active:false,archivedAt:new Date().toISOString(),archivedBy:actorName,updatedAt:serverTimestamp(),...(!current.exists()?{createdAt:serverTimestamp()}:{})
+  },{merge:true});
 }
 export async function restoreInstructor(id:string){
   await updateDoc(doc(db,"instructors",id),{status:"Actif",active:true,archivedAt:"",archivedBy:"",updatedAt:serverTimestamp()});
