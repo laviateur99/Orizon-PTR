@@ -85,6 +85,7 @@ export type TrainingProgressMilestone={
   phaseId?:string;
   title:string;
   milestoneType:TrainingMilestoneType;
+  startDate?:string;
   targetDate?:string;
   targetDaysAfterStart?:number;
   required:boolean;
