@@ -545,8 +545,8 @@ export function PTRStudentPage({ studentId }: { studentId: string }) {
       </section>
       <StudentTheoryRecordPanel studentId={studentId}/>
       <details className="pre-solo-details">
-        <summary>Leçons préparatoires au sol — {preparatoryGroundHours.toFixed(1)} h</summary>
-        <section className="card"><p>Activités au sol complétées dans les plans de leçon du PTR. Elles demeurent séparées des cours théoriques avec registre de présence.</p><div className="reservation-list">{preparatoryGroundRows.map(item=><div className="reservation-row" key={item.id}><div><b>{item.date} · {item.title}</b><span>{(item.groundTimeHours??Math.max(0,((timeMinutes(item.endTime)||0)-(timeMinutes(item.startTime)||0))/60)).toFixed(1)} h · {instructors.find(value=>value.id===item.instructorId)?.name||"Instructeur"}</span></div><span className="status-badge">Complété</span></div>)}{!preparatoryGroundRows.length&&<p>Aucune leçon préparatoire au sol complétée.</p>}</div></section>
+        <summary>Briefings avant/après vol — {preparatoryGroundHours.toFixed(1)} h</summary>
+        <section className="card"><p>Temps de briefing donné avant le vol ou au retour du vol et associé aux plans de leçon du PTR. Il demeure séparé de la formation théorique avec registre de présence.</p><div className="reservation-list">{preparatoryGroundRows.map(item=><div className="reservation-row" key={item.id}><div><b>{item.date} · {item.title}</b><span>{(item.groundTimeHours??Math.max(0,((timeMinutes(item.endTime)||0)-(timeMinutes(item.startTime)||0))/60)).toFixed(1)} h · {instructors.find(value=>value.id===item.instructorId)?.name||"Instructeur"}</span></div><span className="status-badge">Complété</span></div>)}{!preparatoryGroundRows.length&&<p>Aucun briefing avant/après vol complété.</p>}</div></section>
       </details>
       <details className="pre-solo-details">
         <summary>Recommandation de test en vol</summary>
