@@ -215,6 +215,14 @@ export async function permanentlyDeleteArchivedEmployeeProfile(employeeId:string
  if(records.docs.some(item=>item.data().archived!==true))throw new Error("Seule une fiche archivée peut être supprimée définitivement.");
  const batch=writeBatch(db);records.docs.forEach(item=>batch.delete(item.ref));await batch.commit();
 }
+export async function mergeEmployeeTrainingProfile(sourceEmployeeId:string,targetEmployeeId:string,targetName:string,targetRole:string){
+ if(sourceEmployeeId===targetEmployeeId)throw new Error("Les deux fiches sont identiques.");
+ const records=await getDocs(query(collection(db,"employeeTraining"),where("employeeId","==",sourceEmployeeId)));
+ if(records.empty)throw new Error("La fiche en double ne contient aucune donnée à fusionner.");
+ const batch=writeBatch(db),mergedAt=new Date().toISOString();
+ records.docs.forEach(item=>batch.update(item.ref,{employeeId:targetEmployeeId,employeeName:targetName,employeeRole:targetRole,mergedFromEmployeeId:sourceEmployeeId,mergedAt,updatedAtServer:serverTimestamp()}));
+ await batch.commit();
+}
 
 const mapAircraftQualification=(id:string,data:DocumentData):EmployeeAircraftQualification=>({
  id,employeeId:text(data.employeeId),aircraftType:text(data.aircraftType),qualificationType:text(data.qualificationType)==="flight"?"flight":"aircraft",qualificationName:text(data.qualificationName),completedAt:text(data.completedAt)||undefined,expiresAt:text(data.expiresAt)||undefined,status:text(data.status)==="not-applicable"?"not-applicable":"valid",notes:text(data.notes),source:"employee-aircraft-qualification",createdBy:actor(data.createdBy),createdAt:text(data.createdAt),updatedBy:actor(data.updatedBy),updatedAt:text(data.updatedAt)
