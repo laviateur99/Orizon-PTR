@@ -34,4 +34,7 @@ export type TheorySession={
   attendance:Record<string,"Présent"|"Absent">;
   status:"Planifiée"|"Complétée"|"Annulée";
   notes:string;
+  importBatchId?:string;
+  importRowKey?:string;
+  planningWarnings?:string[];
 };
