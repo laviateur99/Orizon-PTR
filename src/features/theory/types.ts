@@ -1,6 +1,7 @@
 // Identification structurée du forfait fiscal correspondant — jamais déduite du texte libre
 // `program`. Absent = "À confirmer" pour le futur moteur fiscal, pas présumé PPL/CPL.
 export type TheoryCourseType="PPL"|"CPL"|"OTHER";
+export type TheoryCohortStatus="Active"|"Terminée"|"Archivée";
 
 export type TheoryCohort={
   id:string;
@@ -8,7 +9,14 @@ export type TheoryCohort={
   program:string;
   studentIds:string[];
   theoryCourseType?:TheoryCourseType;
+  status?:TheoryCohortStatus;
+  endDate?:string;
+  lifecycleUpdatedAt?:string;
+  lifecycleUpdatedBy?:string;
+  lifecycleReason?:string;
 };
+
+export type TheoryCohortLifecycleActor={id:string;name:string;role:string};
 
 export type TheorySession={
   id:string;

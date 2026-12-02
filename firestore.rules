@@ -410,7 +410,17 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    match /theoryCohorts/{id} { allow read, write: if has('theory'); }
+    match /theoryCohorts/{id} {
+      allow read: if has('theory');
+      allow create: if has('theory');
+      allow update: if has('theory')
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status','endDate','lifecycleUpdatedAt','lifecycleUpdatedBy','lifecycleReason']) || ptrCorrectionManager());
+      allow delete: if false;
+    }
+    match /theoryCohortHistory/{id} {
+      allow read, create: if ptrCorrectionManager();
+      allow update, delete: if false;
+    }
     match /theorySessions/{id} {
       allow read: if has('theory') || (studentRole() && resource.data.studentIds.hasAny([profile().data.linkedStudentId]));
       allow write: if has('theory');

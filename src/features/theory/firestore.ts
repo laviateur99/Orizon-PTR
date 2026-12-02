@@ -3,13 +3,13 @@ import {db} from "@/services/firebase/client";
 import {withSchoolOrg} from "@/features/organizations/scope";
 import type{SchedulerEvent}from"@/features/scheduler/types";
 import{schedulerEventPayload}from"@/features/scheduler/firestore";
-import type{TheoryCohort,TheoryScheduleImportRecord,TheorySession}from"./types";
+import type{TheoryCohort,TheoryCohortLifecycleActor,TheoryCohortStatus,TheoryScheduleImportRecord,TheorySession}from"./types";
 
 const text=(value:unknown)=>typeof value==="string"?value:"";
 const strings=(value:unknown)=>Array.isArray(value)?value.filter((item):item is string=>typeof item==="string"):[];
 const attendance=(value:unknown)=>value&&typeof value==="object"?Object.fromEntries(Object.entries(value).filter(([,status])=>status==="Présent"||status==="Absent")) as Record<string,"Présent"|"Absent">:{};
 const withoutUndefined=(value:Record<string,unknown>)=>Object.fromEntries(Object.entries(value).filter(([,item])=>item!==undefined));
-const mapCohort=(id:string,data:DocumentData):TheoryCohort=>({id,name:text(data.name),program:text(data.program),studentIds:strings(data.studentIds),...(data.theoryCourseType==="PPL"||data.theoryCourseType==="CPL"||data.theoryCourseType==="OTHER"?{theoryCourseType:data.theoryCourseType}:{})});
+const mapCohort=(id:string,data:DocumentData):TheoryCohort=>({id,name:text(data.name),program:text(data.program),studentIds:strings(data.studentIds),status:(data.status==="Terminée"||data.status==="Archivée"?data.status:"Active"),endDate:text(data.endDate)||undefined,lifecycleUpdatedAt:text(data.lifecycleUpdatedAt)||undefined,lifecycleUpdatedBy:text(data.lifecycleUpdatedBy)||undefined,lifecycleReason:text(data.lifecycleReason)||undefined,...(data.theoryCourseType==="PPL"||data.theoryCourseType==="CPL"||data.theoryCourseType==="OTHER"?{theoryCourseType:data.theoryCourseType}:{})});
 const mapSession=(id:string,data:DocumentData):TheorySession=>({id,courseTemplateId:text(data.courseTemplateId)||undefined,courseSessionTemplateId:text(data.courseSessionTemplateId)||undefined,courseNumber:text(data.courseNumber)||undefined,title:text(data.title),program:text(data.program),topic:text(data.topic),date:text(data.date),startTime:text(data.startTime),endTime:text(data.endTime),instructorId:text(data.instructorId),instructorName:text(data.instructorName),roomId:text(data.roomId),roomName:text(data.roomName),cohortId:text(data.cohortId),cohortName:text(data.cohortName),studentIds:strings(data.studentIds),studentNames:strings(data.studentNames),additionalStudentIds:strings(data.additionalStudentIds),additionalParticipantsVersion:typeof data.additionalParticipantsVersion==="number"?data.additionalParticipantsVersion:undefined,attendance:attendance(data.attendance),status:(text(data.status)||"Planifiée") as TheorySession["status"],notes:text(data.notes),importBatchId:text(data.importBatchId)||undefined,importRowKey:text(data.importRowKey)||undefined,planningWarnings:strings(data.planningWarnings)});
 const mapImport=(id:string,data:DocumentData):TheoryScheduleImportRecord=>({id,batchId:text(data.batchId),fileName:text(data.fileName),action:(text(data.action)||"Importation") as TheoryScheduleImportRecord["action"],sessionIds:strings(data.sessionIds),createdCount:typeof data.createdCount==="number"?data.createdCount:0,updatedCount:typeof data.updatedCount==="number"?data.updatedCount:0,warningCount:typeof data.warningCount==="number"?data.warningCount:0,blockedCount:typeof data.blockedCount==="number"?data.blockedCount:0,actorId:text(data.actorId),actorName:text(data.actorName),actorRole:text(data.actorRole),createdAt:text(data.createdAt)});
 export function subscribeTheoryCohorts(next:(values:TheoryCohort[])=>void,error:(value:FirestoreError)=>void):Unsubscribe{return onSnapshot(collection(db,"theoryCohorts"),snapshot=>next(snapshot.docs.map(item=>mapCohort(item.id,item.data()))),error);}
@@ -36,6 +36,13 @@ export async function saveTheoryCohort(value:TheoryCohort){
   await batch.commit();
 }
 export async function deleteTheoryCohort(id:string){await deleteDoc(doc(db,"theoryCohorts",id));}
+export async function updateTheoryCohortLifecycle(value:TheoryCohort,status:TheoryCohortStatus,actor:TheoryCohortLifecycleActor,reason:string,endDate?:string){
+  const previousStatus=value.status||"Active",now=new Date().toISOString(),historyRef=doc(collection(db,"theoryCohortHistory"));
+  const batch=writeBatch(db);
+  batch.update(doc(db,"theoryCohorts",value.id),withoutUndefined({status,endDate:status==="Active"?null:endDate||value.endDate||now.slice(0,10),lifecycleUpdatedAt:now,lifecycleUpdatedBy:actor.name,lifecycleReason:reason,updatedAt:serverTimestamp()}));
+  batch.set(historyRef,{cohortId:value.id,cohortName:value.name,action:status==="Active"?"Réouverture":status==="Terminée"?"Cohorte terminée":"Archivage",previousStatus,newStatus:status,endDate:status==="Active"?null:endDate||value.endDate||now.slice(0,10),actor,reason,createdAt:now,createdAtServer:serverTimestamp()});
+  await batch.commit();
+}
 export async function assignStudentToTheoryCohort(studentId:string,cohortId:string){
   const snapshot=await getDocs(collection(db,"theoryCohorts"));
   const batch=writeBatch(db);
