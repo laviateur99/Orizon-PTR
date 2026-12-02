@@ -415,6 +415,10 @@ service cloud.firestore {
       allow read: if has('theory') || (studentRole() && resource.data.studentIds.hasAny([profile().data.linkedStudentId]));
       allow write: if has('theory');
     }
+    match /theoryScheduleImports/{id} {
+      allow read, create: if ptrCorrectionManager();
+      allow update, delete: if false;
+    }
 
     match /aircraft/{id} {
       allow read: if any(['dashboard','schedule','fleet','maintenance','ptr']) || maintenanceAccess();

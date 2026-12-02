@@ -38,3 +38,19 @@ export type TheorySession={
   importRowKey?:string;
   planningWarnings?:string[];
 };
+
+export type TheoryScheduleImportRecord={
+  id:string;
+  batchId:string;
+  fileName:string;
+  action:"Importation"|"Correction"|"Annulation";
+  sessionIds:string[];
+  createdCount:number;
+  updatedCount:number;
+  warningCount:number;
+  blockedCount:number;
+  actorId:string;
+  actorName:string;
+  actorRole:string;
+  createdAt:string;
+};
