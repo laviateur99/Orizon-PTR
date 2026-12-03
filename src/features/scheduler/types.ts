@@ -16,6 +16,8 @@ export type SchedulerEvent = {
   checkInMetar?:string; checkOutMetar?:string; metarStation?:string;
   studentBreakConfirmations?: StudentBreakConfirmation[];
   complianceOverrideReason?:string;
+  maintenanceConfirmationRequired?:boolean;
+  maintenanceConfirmationReason?:string;
   ptrCorrectionReason?:string;
   ptrCorrectedAt?:string;
   ptrCorrectedBy?:{uid:string;name:string;role:string};

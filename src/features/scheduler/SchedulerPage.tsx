@@ -136,6 +136,9 @@ const resourceUnavailableOnDate = (
     new Date(resource.expectedReturnAt).getTime() >= dayStart
   );
 };
+const maintenanceStatuses=new Set(["Maintenance","En maintenance","Maintenance planifiée","Retour en service retardé"]);
+const resourceMaintenanceRiskOnDate=(resource:SchedulerResource,day:string)=>resource.kind==="aircraft"&&maintenanceStatuses.has(resource.status||"")&&resourceUnavailableOnDate(resource,day);
+const resourceHardBlockedForPlanning=(resource:SchedulerResource,day:string)=>resourceUnavailableOnDate(resource,day)&&!resourceMaintenanceRiskOnDate(resource,day);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const snap = (v: number, step: number) => Math.round(v / step) * step;
 const label = (v: number) =>
@@ -766,10 +769,11 @@ export function SchedulerPage() {
   function openCreate(r: SchedulerResource, y: number, rect: DOMRect) {
     setStudentSearch("");
     setMessage("");
-    if (resourceUnavailableOnDate(r, date)) {
+    if (resourceHardBlockedForPlanning(r, date)) {
       setMessage(`${r.name} est indisponible à cette date.`);
       return;
     }
+    if(resourceMaintenanceRiskOnDate(r,date))setMessage(`${r.name} est sous contrôle maintenance. La réservation sera permise, mais restera à confirmer après la remise en service.`);
     const rel = clamp(y - rect.top, 0, (END - START) * H),
       exactMinutes = START * 60 + (rel / H) * 60,
       start = Math.min(
@@ -956,7 +960,7 @@ export function SchedulerPage() {
     if (
       aircraft &&
       previous?.source !== "maintenanceWorkOrder" &&
-      resourceUnavailableOnDate(aircraft, draft.date)
+      resourceHardBlockedForPlanning(aircraft, draft.date)
     ) {
       setDraftError(
         `${aircraft.name} est bloqué par maintenance ou SNAG à cette date.`,
@@ -1033,7 +1037,9 @@ export function SchedulerPage() {
     setDraft(null);
     setDraftError("");
     setMessage(
-      authorized.complianceOverrideReason
+      authorized.maintenanceConfirmationRequired
+        ? `Réservation enregistrée — à confirmer après remise en service. ${authorized.maintenanceConfirmationReason||""}`
+        : authorized.complianceOverrideReason
         ? "Réservation enregistrée avec dérogation documentée."
         : "Réservation enregistrée.",
     );
@@ -1706,15 +1712,16 @@ export function SchedulerPage() {
                     {resourceTypeLabel(r)}
                   </div>
                   <div
-                    className={`resource-cell ${resourceUnavailableOnDate(r, date) ? "blocked" : ""}`}
+                    className={`resource-cell ${resourceHardBlockedForPlanning(r,date)?"blocked":resourceMaintenanceRiskOnDate(r,date)?"maintenance-warning":""}`}
                   >
                     <strong>{r.name}</strong>
-                    {resourceUnavailableOnDate(r, date) && (
+                    {resourceHardBlockedForPlanning(r,date) && (
                       <small>
                         INDISPONIBLE
                         {r.statusReason ? ` — ${r.statusReason}` : ""}
                       </small>
                     )}
+                    {resourceMaintenanceRiskOnDate(r,date)&&<small>À CONFIRMER APRÈS RTS{r.statusReason?` — ${r.statusReason}`:""}</small>}
                   </div>
                   <div
                     className="time-row"
@@ -1760,7 +1767,7 @@ export function SchedulerPage() {
                         isLate = late(e);
                       return (
                         <div
-                          className={`schedule-event ${cls(e.type)} ${statusCls(e)} ${e.source === "snag" ? "snag-block" : ""} ${e.primaryResourceId && e.resourceId !== e.primaryResourceId ? "linked-mirror" : ""} ${isLate ? "late-flight" : ""} ${drag?.event.id === e.id ? "dragging" : ""}`}
+                          className={`schedule-event ${cls(e.type)} ${statusCls(e)} ${e.source === "snag" ? "snag-block" : ""} ${e.maintenanceConfirmationRequired?"maintenance-pending":""} ${e.primaryResourceId && e.resourceId !== e.primaryResourceId ? "linked-mirror" : ""} ${isLate ? "late-flight" : ""} ${drag?.event.id === e.id ? "dragging" : ""}`}
                           style={
                             {
                               transform: drag?.event.id === e.id && drag.originResourceId === r.id ? `translateX(${drag.offsetX}px)` : undefined,
@@ -1820,6 +1827,7 @@ export function SchedulerPage() {
                               </strong>
                             )}
                             {isLate && <strong>⚠ RETARD</strong>}
+                            {e.maintenanceConfirmationRequired&&<strong title={e.maintenanceConfirmationReason}>⚠ À CONFIRMER APRÈS RTS</strong>}
                             {(e.status === "Check-in" ||
                               e.status === "En vol" ||
                               e.status === "Complété") && (

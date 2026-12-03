@@ -98,8 +98,11 @@ export async function assertAircraftMaintenanceCompliance(
   flightDate: string,
   plannedHours: number,
   excludeReservationId = "",
+  mode: "checkout" | "reservation" = "checkout",
 ) {
   if (!aircraftId) return;
+  const warnings:string[]=[];
+  const report=(message:string)=>{if(mode==="checkout")throw new Error(message);warnings.push(message.replace(/^Vol bloqué/i,"Réservation à confirmer"));};
   const [aircraftSnapshot, taskSnapshot, reservationSnapshot, snagSnapshot] =
     await Promise.all([
       getDoc(doc(db, "aircraft", aircraftId)),
@@ -137,10 +140,12 @@ export async function assertAircraftMaintenanceCompliance(
       text(aircraft.status) === "SNAG" &&
       Boolean(snagSnapshot) &&
       !hasOpenSnag;
-  if (aircraft.blockedForScheduling === true && !staleClosedSnagBlock)
-    throw new Error(
-      `Vol bloqué pour ${registration} : avion indisponible en maintenance ou en raison d’un SNAG.`,
-    );
+  if (aircraft.blockedForScheduling === true && !staleClosedSnagBlock){
+    const hardOperationalBlock=hasOpenSnag||["SNAG","Hors service"].includes(text(aircraft.status));
+    const message=`Vol bloqué pour ${registration} : avion indisponible en maintenance ou en raison d’un SNAG.`;
+    if(mode==="reservation"&&hardOperationalBlock)throw new Error(message);
+    report(message);
+  }
   if (text(aircraft.status) === "Maintenance planifiée") {
     const start = firestoreDateTimeToIso(aircraft.maintenanceStartAt),
       end = firestoreDateTimeToIso(aircraft.expectedReturnAt),
@@ -154,7 +159,7 @@ export async function assertAircraftMaintenanceCompliance(
       new Date(start).getTime() <= dayEnd &&
       new Date(end).getTime() >= dayStart
     )
-      throw new Error(
+      report(
         `Vol bloqué pour ${registration} : maintenance planifiée du ${formatQuebecDateTime(start)} au ${formatQuebecDateTime(end)}.`,
       );
   }
@@ -196,14 +201,15 @@ export async function assertAircraftMaintenanceCompliance(
       dueAirTime !== undefined &&
       projectedAirTime > dueAirTime + toleranceHours + 0.0001
     )
-      throw new Error(
+      report(
         `Vol bloqué pour ${registration} : ${kind} « ${title} » dépasserait sa limite de ${(dueAirTime + toleranceHours).toFixed(1)} h (projection ${projectedAirTime.toFixed(1)} h).`,
       );
     if (dueDate && flightDayEnd > addMonths(dueDate, toleranceMonths).getTime())
-      throw new Error(
+      report(
         `Vol bloqué pour ${registration} : ${kind} « ${title} » sera dépassé${isAD ? "" : "e"} à la date du vol (limite ${addMonths(dueDate, toleranceMonths).toLocaleDateString("fr-CA")}).`,
       );
   }
+  return warnings;
 }
 function mapResource(
   id: string,
@@ -377,6 +383,8 @@ function mapEvent(id: string, d: DocumentData): SchedulerEvent {
     routeTo: optional(d.routeTo),
     studentBreakConfirmations: readStudentBreakConfirmations(d.studentBreakConfirmations),
     complianceOverrideReason: optional(d.complianceOverrideReason),
+    maintenanceConfirmationRequired: d.maintenanceConfirmationRequired===true,
+    maintenanceConfirmationReason: optional(d.maintenanceConfirmationReason),
     ptrCorrectionReason: optional(d.ptrCorrectionReason),
     ptrCorrectedAt: optional(d.ptrCorrectedAt),
     ptrCorrectedBy:
@@ -616,6 +624,8 @@ export function schedulerEventPayload(e: SchedulerEvent) {
     simulatorTcId: e.simulatorTcId ?? "",
     studentBreakConfirmations: e.studentBreakConfirmations ?? [],
     complianceOverrideReason: e.complianceOverrideReason ?? "",
+    maintenanceConfirmationRequired: e.maintenanceConfirmationRequired === true,
+    maintenanceConfirmationReason: e.maintenanceConfirmationReason ?? "",
     ptrCorrectionReason: e.ptrCorrectionReason ?? "",
     ptrCorrectedAt: e.ptrCorrectedAt ?? "",
     ptrCorrectedBy: e.ptrCorrectedBy ?? null,
@@ -628,13 +638,20 @@ export function schedulerEventPayload(e: SchedulerEvent) {
   };
 }
 export async function saveReservation(e: SchedulerEvent, exists: boolean) {
-  if ((e.type === "Double commande" || e.type === "Solo") && e.aircraftId)
-    await assertAircraftMaintenanceCompliance(
+  if ((e.type === "Double commande" || e.type === "Solo") && e.aircraftId){
+    const warnings=await assertAircraftMaintenanceCompliance(
       e.aircraftId,
       e.date,
       Math.max(0, e.endMinutes - e.startMinutes) / 60,
       e.id,
+      "reservation",
     );
+    e.maintenanceConfirmationRequired=Boolean(warnings?.length);
+    e.maintenanceConfirmationReason=warnings?.join(" · ")||"";
+  }else{
+    e.maintenanceConfirmationRequired=false;
+    e.maintenanceConfirmationReason="";
+  }
   const r = doc(db, "reservations", e.id);
   if (exists) await updateDoc(r, cleanFirestoreData(schedulerEventPayload(e)));
   else
