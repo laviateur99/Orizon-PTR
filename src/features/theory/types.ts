@@ -49,6 +49,7 @@ export type TheorySession={
   simulatorId?:string;
   simulatorName?:string;
   simulatorTcId?:string;
+  deliveryMode?:"InPerson"|"Online";
 };
 
 export type TheorySimulatorAssignment={id:string;name:string;tcId:string};
@@ -59,6 +60,11 @@ export const simulatorAssignmentForTheorySession=(value:Pick<TheorySession,"titl
   return undefined;
 };
 export const isCrewSimulatorSession=(value:Pick<TheorySession,"title"|"topic">)=>Boolean(simulatorAssignmentForTheorySession(value));
+export const isPilotTrainingOnlineSession=(value:Pick<TheorySession,"title"|"topic">)=>{
+  const text=`${value.title} ${value.topic}`.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  if(/simulateur.*be20/.test(text))return false;
+  return /preparation a la licence de pilote de ligne/.test(text)||/sommatif saron orizon 1/.test(text)||/synthese samra orizon 1/.test(text);
+};
 
 export type TheoryScheduleImportRecord={
   id:string;
