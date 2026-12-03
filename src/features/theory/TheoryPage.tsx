@@ -4,8 +4,8 @@ import{PageHeader}from"@/components/ui/PageHeader";
 import{useAuth}from"@/features/auth/AuthProvider";
 import{subscribeReservations,subscribeResources,subscribeStudents,type StudentOption}from"@/features/scheduler/firestore";
 import type{SchedulerEvent,SchedulerResource}from"@/features/scheduler/types";
-import{deleteTheorySession,saveTheoryCohort,saveTheorySession,subscribeTheoryCohorts,subscribeTheorySessions,updateTheoryCohortLifecycle}from"./firestore";
-import type{TheoryCohort,TheoryCohortStatus,TheorySession}from"./types";
+import{deleteTheorySession,saveTheoryCohort,saveTheorySession,saveTheorySessions,subscribeTheoryCohorts,subscribeTheorySessions,updateTheoryCohortLifecycle}from"./firestore";
+import{isB737CrewSimulatorSession,type TheoryCohort,type TheoryCohortStatus,type TheorySession}from"./types";
 import{OFFICIAL_PROGRAMS}from"@/features/programs/modularPrograms";
 import{subscribeManagedPrograms,type ManagedTrainingProgram}from"@/features/programs/management";
 import{subscribeTrainingProgressObjectives}from"@/features/training-progress/objectives";
@@ -27,6 +27,7 @@ export function TheoryPage(){
   const[attendanceSession,setAttendanceSession]=useState<TheorySession|null>(null);
   const[editingSessionId,setEditingSessionId]=useState("");
   const requestedSessionHandled=useRef(false);
+  const simulatorMigrationHandled=useRef(false);
   const[attendanceForm,setAttendanceForm]=useState<Record<string,"Présent"|"Absent">>({});
   const[registryQuery,setRegistryQuery]=useState(""),[registryStatus,setRegistryStatus]=useState<"Toutes"|TheorySession["status"]>("Toutes"),[registryPage,setRegistryPage]=useState(1);
   const[registryView,setRegistryView]=useState<"Calendrier"|"Liste">("Calendrier"),[calendarMonth,setCalendarMonth]=useState(currentMonth()),[calendarSession,setCalendarSession]=useState<TheorySession|null>(null);
@@ -34,6 +35,7 @@ export function TheoryPage(){
   const[cohort,setCohort]=useState<TheoryCohort>({id:"",name:"",program:"",studentIds:[]});
   const[session,setSession]=useState({courseTemplateId:"",title:"",program:"",topic:"",date:today(),startTime:"09:00",endTime:"12:00",instructorId:"",roomId:"",cohortId:"",studentIds:[] as string[],notes:""});
   useEffect(()=>{const fail=(value:Error)=>setError(value.message);const a=subscribeStudents({next:setStudents,error:fail}),b=subscribeResources({next:setResources,error:fail}),c=subscribeReservations({next:setEvents,error:fail}),d=subscribeTheoryCohorts(setCohorts,fail),e=subscribeTheorySessions(setSessions,fail),f=subscribeManagedPrograms(setManagedPrograms,fail),g=subscribeTrainingProgressObjectives(setTrainingObjectives,fail);return()=>{a();b();c();d();e();f();g();}},[]);
+  useEffect(()=>{if(simulatorMigrationHandled.current||!sessions.length||!(profile?.role==="Administrateur"||profile?.role==="Chef instructeur"))return;const values=sessions.filter(item=>item.activityType!=="Simulator"&&isB737CrewSimulatorSession(item));simulatorMigrationHandled.current=true;if(values.length)saveTheorySessions(values.map(item=>({...item,activityType:"Simulator",simulatorId:"SIM-737MAX",simulatorName:"737MAX",simulatorTcId:"ID303264"}))).then(()=>setMessage(`${values.length} séance(s) B737 reclassée(s) comme simulateur.`)).catch(value=>setError(value instanceof Error?value.message:"Reclassification des séances B737 impossible."))},[profile?.role,sessions]);
   const instructors=resources.filter(item=>item.kind==="instructor");
   const rooms=resources.filter(item=>item.kind==="room");
   const activeCohorts=cohorts.filter(item=>(item.status||"Active")==="Active");
@@ -95,7 +97,7 @@ export function TheoryPage(){
     await saveTheorySession({...attendanceSession,attendance:attendanceForm,status:"Complétée"});
     setAttendanceSession(null);setAttendanceForm({});setMessage("Présences consignées et session complétée.");
   }
-  const filteredRegistry=useMemo(()=>{const needle=registryQuery.trim().toLowerCase();return sessions.filter(item=>(registryStatus==="Toutes"||item.status===registryStatus)&&(!needle||[item.title,item.courseNumber,item.instructorName,item.roomName,item.cohortName,item.date].some(value=>value?.toLowerCase().includes(needle)))).sort((a,b)=>`${b.date}${b.startTime}`.localeCompare(`${a.date}${a.startTime}`))},[registryQuery,registryStatus,sessions]);
+  const filteredRegistry=useMemo(()=>{const needle=registryQuery.trim().toLowerCase();return sessions.filter(item=>item.activityType!=="Simulator"&&!isB737CrewSimulatorSession(item)&&(registryStatus==="Toutes"||item.status===registryStatus)&&(!needle||[item.title,item.courseNumber,item.instructorName,item.roomName,item.cohortName,item.date].some(value=>value?.toLowerCase().includes(needle)))).sort((a,b)=>`${b.date}${b.startTime}`.localeCompare(`${a.date}${a.startTime}`))},[registryQuery,registryStatus,sessions]);
   const registryPages=Math.max(1,Math.ceil(filteredRegistry.length/15)),visibleRegistry=filteredRegistry.slice((Math.min(registryPage,registryPages)-1)*15,Math.min(registryPage,registryPages)*15);
   const calendarDays=useMemo(()=>{const[year,month]=calendarMonth.split("-").map(Number),first=new Date(Date.UTC(year,month-1,1)),offset=(first.getUTCDay()+6)%7,start=new Date(first);start.setUTCDate(1-offset);return Array.from({length:42},(_,index)=>{const day=new Date(start);day.setUTCDate(start.getUTCDate()+index);return day.toISOString().slice(0,10)})},[calendarMonth]);
   const sessionsByDay=useMemo(()=>{const values=new Map<string,TheorySession[]>();filteredRegistry.forEach(item=>{const list=values.get(item.date)||[];list.push(item);values.set(item.date,list.sort((a,b)=>a.startTime.localeCompare(b.startTime)))});return values},[filteredRegistry]);

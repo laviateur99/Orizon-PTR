@@ -45,6 +45,15 @@ export type TheorySession={
   importBatchId?:string;
   importRowKey?:string;
   planningWarnings?:string[];
+  activityType?:"Theory"|"Simulator";
+  simulatorId?:string;
+  simulatorName?:string;
+  simulatorTcId?:string;
+};
+
+export const isB737CrewSimulatorSession=(value:Pick<TheorySession,"title"|"topic">)=>{
+  const text=`${value.title} ${value.topic}`.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  return /profil.*pilote.*ligne/.test(text)&&/(?:b737|737)/.test(text)&&/equipe.*2/.test(text);
 };
 
 export type TheoryScheduleImportRecord={
