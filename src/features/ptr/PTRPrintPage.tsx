@@ -5,7 +5,7 @@ import { subscribeStudent, subscribePreSoloChecklist, subscribeFlightTestRecomme
 import type { FlightTestRecommendation, LicenseStage, PreSoloChecklist, Student, StudentDocument } from "@/features/students/types";
 import { PRE_SOLO_EXERCISES } from "@/features/students/preSoloExercises";
 import { subscribeTheorySessions } from "@/features/theory/firestore";
-import type { TheorySession } from "@/features/theory/types";
+import { isPreparatoryTheorySession, type TheorySession } from "@/features/theory/types";
 import { subscribeActivityCorrections, subscribeAircraft, subscribeEvaluations, subscribeInstructors, subscribeLessons, subscribeReservations } from "./firestore";
 import type { AircraftOption, InstructorOption, PTRActivityCorrection, PTREvaluation, PTRLesson, PTRTimeSnapshot, ReservationOption } from "./types";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -200,6 +200,16 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
   const completed=useMemo(()=>allCompleted.filter(item=>includedInStage(lessonNumberFor(reservationLesson.get(item.id),item),stage)),[allCompleted,reservationLesson,stage]);
   const previousStageCompleted=useMemo(()=>stage==="CPL"?allCompleted.filter(item=>{const number=lessonNumberFor(reservationLesson.get(item.id),item);return number!==undefined&&number<=38&&["Double commande","Solo","Simulateur"].includes(item.type);}):[],[allCompleted,reservationLesson,stage]);
   const theoryRows=useMemo(()=>theory.filter(item=>item.status==="Complétée"&&(stage==="FULL"||((stage==="LOISIR"||stage==="PPL")?["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""):!["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||"")))).sort((a,b)=>a.date.localeCompare(b.date)),[theory,stage]);
+  const preparatoryTheorySummaries=useMemo(()=>{
+    const rows=theoryRows.filter(item=>item.attendance[studentId]==="Présent"&&isPreparatoryTheorySession(item)).map(item=>{
+      const lessonNumbers=[...`${item.courseNumber||""} ${item.title} ${item.topic||""}`.matchAll(/\bPL\s*0*(\d+)\b/gi)].map(match=>Number(match[1])).filter(Number.isFinite);
+      return{...item,lessonNumbers,hours:duration(item.startTime,item.endTime),stage:lessonNumbers.some(number=>number>=39)?"CPL":"PPL"};
+    });
+    return["PPL","CPL"].map(label=>{
+      const items=rows.filter(item=>item.stage===label),dates=items.map(item=>item.date).filter(Boolean).sort();
+      return{label,lessonNumbers:compactLessonNumbers(items.flatMap(item=>item.lessonNumbers)),sessionCount:items.length,totalHours:Math.round(items.reduce((sum,item)=>sum+item.hours,0)*10)/10,firstDate:dates[0]||"",lastDate:dates.at(-1)||""};
+    }).filter(item=>item.sessionCount>0);
+  },[theoryRows,studentId]);
   const preparatoryGroundRows=useMemo(()=>completed.filter(item=>item.type==="Sol"),[completed]);
   const lessonMap=useMemo(()=>new Map(lessons.map(item=>[item.id,officialLessonDefinition(item,student)])),[lessons,student]);
   const isDemoStudent=studentId.startsWith("demo-")||normalized(fullName(student)).includes("demonstration");
@@ -464,6 +474,17 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
       </PrintSheet>;
     }):<PrintSheet number="3" title="Sommaire de la formation théorique" subtitle="Ground School Training Summary" referenceDetail="Aucune attestation">
       <div className="theory-sticker-sheet single"><p>{stage==="LOISIR"?"Les présences de formation théorique pertinentes sont consignées au dossier. Aucune attestation de licence PPL n’est appliquée au PTR loisir.":"Aucune formation théorique complétée."}</p></div>
+    </PrintSheet>}
+
+    {preparatoryTheorySummaries.length>0&&<PrintSheet number="3" title="Sommaire des leçons préparatoires au sol" subtitle="Preparatory Ground Instruction Summary" referenceDetail="Programme intégré">
+      <p className="print-note preparatory-ground-intro">Ce sommaire regroupe les leçons préparatoires au sol suivies par l’élève dans le programme intégré. Elles sont distinctes de la formation théorique générale et des briefings donnés immédiatement avant ou après un vol.</p>
+      <table className="print-table preparatory-ground-summary"><thead><tr><th>Étape</th><th>Plans de leçon</th><th>Séances complétées</th><th>Période couverte</th><th>Temps total</th></tr></thead><tbody>
+        {preparatoryTheorySummaries.map(item=><tr key={item.label}><td><b>{item.label}</b></td><td>{item.lessonNumbers||"Plans consignés au registre individuel"}</td><td>{item.sessionCount}</td><td>{item.firstDate}{item.lastDate&&item.lastDate!==item.firstDate?` au ${item.lastDate}`:""}</td><td><b>{item.totalHours.toFixed(1)} h</b></td></tr>)}
+      </tbody><tfoot><tr><th colSpan={4}>Total des leçons préparatoires au sol</th><th>{preparatoryTheorySummaries.reduce((sum,item)=>sum+item.totalHours,0).toFixed(1)} h</th></tr></tfoot></table>
+      <div className="record-page-certifications preparatory-ground-certifications">
+        <div className="ground-instruction-certification"><SummaryCertification title="Certification du sommaire — Instructeur" name={groundInstructorCertification?.instructorName||""} date={groundInstructorCertification?.date||groundInstructorCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundInstructorCertification?.instructorSignature||""}/></div>
+        <div className="ground-instruction-certification"><SummaryCertification title="Certification du sommaire — Élève" name={fullName(student)} date={groundStudentCertification?.date||groundStudentCertification?.signedAt?.slice(0,10)||""} signatureSrc={groundStudentCertification?.studentSignature||""}/></div>
+      </div>
     </PrintSheet>}
 
     {preparatoryGroundSummaries.length>0&&<PrintSheet number="3" title="Sommaire des briefings avant/après vol" subtitle="Pre-flight and Post-flight Briefing Summary" referenceDetail="Briefings complétés">

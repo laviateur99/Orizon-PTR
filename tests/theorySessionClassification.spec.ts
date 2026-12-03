@@ -1,5 +1,5 @@
 import{describe,expect,it}from"vitest";
-import{isCrewSimulatorSession,isPilotTrainingOnlineSession,simulatorAssignmentForTheorySession}from"../src/features/theory/types";
+import{isCrewSimulatorSession,isPilotTrainingOnlineSession,isPreparatoryTheorySession,simulatorAssignmentForTheorySession}from"../src/features/theory/types";
 
 describe("classification des séances B737 en équipage",()=>{
   it("classe le laboratoire B737 en simulateur",()=>expect(simulatorAssignmentForTheorySession({title:"Profil du pilote de ligne - simulateur B737 en équipe de 2 (laboratoire)",topic:""})).toEqual({id:"SIM-737MAX",name:"737MAX",tcId:"ID303264"}));
@@ -16,4 +16,10 @@ describe("classification des cours Pilot Training en ligne",()=>{
   });
   it("ne classe pas le simulateur BE20 comme cours en ligne",()=>expect(isPilotTrainingOnlineSession({title:"Préparation à la licence de pilote de ligne - simulateur BE20 en équipe de 2",topic:""})).toBe(false));
   it("conserve un cours ordinaire en personne",()=>expect(isPilotTrainingOnlineSession({title:"Météorologie aéronautique",topic:"PPL 1"})).toBe(false));
+});
+
+describe("classification des leçons préparatoires au sol",()=>{
+  it("reconnaît le modèle préparatoire du programme intégré",()=>expect(isPreparatoryTheorySession({title:"Connaissance de l’aéronef",topic:"PL2",program:"Programme intégré",courseTemplateId:"aec-ppl-preparatory"})).toBe(true));
+  it("reconnaît un programme explicitement identifié",()=>expect(isPreparatoryTheorySession({title:"Leçons 7 et 8",topic:"PL5",program:"Leçons préparatoires",courseTemplateId:""})).toBe(true));
+  it("laisse les examens dans la formation théorique",()=>expect(isPreparatoryTheorySession({title:"Examen sommatif",topic:"PL5",program:"Leçons préparatoires",courseTemplateId:"aec-ppl-preparatory"})).toBe(false));
 });

@@ -65,6 +65,9 @@ export const isPilotTrainingOnlineSession=(value:Pick<TheorySession,"title"|"top
   if(/simulateur.*be20/.test(text))return false;
   return /preparation a la licence de pilote de ligne/.test(text)||/sommatif saron orizon 1/.test(text)||/synthese samra orizon 1/.test(text);
 };
+const normalizedTheoryText=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+export const isTheoryAssessment=(session:Pick<TheorySession,"title"|"topic">)=>/\bexamen\b|\bevaluation\b/.test(normalizedTheoryText(`${session.title} ${session.topic||""}`));
+export const isPreparatoryTheorySession=(session:Pick<TheorySession,"title"|"topic"|"program"|"courseTemplateId">)=>!isTheoryAssessment(session)&&(session.courseTemplateId==="aec-ppl-preparatory"||normalizedTheoryText(session.program).includes("lecons preparatoires"));
 
 export type TheoryScheduleImportRecord={
   id:string;

@@ -1,13 +1,10 @@
 "use client";
 import{useEffect,useMemo,useState}from"react";
 import{subscribeTheorySessions,subscribeTheorySessionsForStudent}from"./firestore";
-import type{TheorySession}from"./types";
+import{isPreparatoryTheorySession,type TheorySession}from"./types";
 
 const minutes=(value:string)=>{const match=value.match(/^(\d{1,2}):(\d{2})$/);return match?Number(match[1])*60+Number(match[2]):0;};
 const duration=(session:TheorySession)=>Math.max(0,Math.round((minutes(session.endTime)-minutes(session.startTime))/6)/10);
-const normalized=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-const isAssessment=(session:TheorySession)=>/\bexamen\b|\bevaluation\b/.test(normalized(`${session.title} ${session.topic||""}`));
-const isPreparatory=(session:TheorySession)=>!isAssessment(session)&&(session.courseTemplateId==="aec-ppl-preparatory"||normalized(session.program).includes("lecons preparatoires"));
 export function StudentTheoryRecordPanel({studentId,selfService}:{studentId:string;selfService?:boolean}){
   const[sessions,setSessions]=useState<TheorySession[]>([]),[error,setError]=useState("");
   useEffect(()=>selfService
@@ -23,6 +20,6 @@ export function StudentTheoryRecordPanel({studentId,selfService}:{studentId:stri
       <div className="student-theory-list">{items.map(item=>{const status=item.status==="Complétée"?(item.attendance[studentId]||"Non consignée"):item.status;return <article className={status==="Présent"?"present":status==="Absent"?"absent":""} key={item.id}><div><strong>{item.date} · {item.startTime}–{item.endTime} — {item.title}</strong><span>{item.instructorName} · {item.roomName||"Local non précisé"}{item.topic?` · ${item.topic}`:""}</span></div><div><b>{status}</b><small>{status==="Présent"?`${duration(item).toFixed(1)} h créditée(s)`:status==="Absent"?"0 h créditée":"—"}</small></div></article>})}{!items.length&&<p>Aucune inscription dans ce registre.</p>}</div>
     </details>;
   };
-  const preparatory=ordered.filter(isPreparatory),theory=ordered.filter(item=>!isPreparatory(item));
+  const preparatory=ordered.filter(isPreparatoryTheorySession),theory=ordered.filter(item=>!isPreparatoryTheorySession(item));
   return <>{error&&<div className="notice error">{error}</div>}{renderRecord("Formation théorique",theory)}{renderRecord("Programme intégré — Leçons préparatoires",preparatory)}</>;
 }
