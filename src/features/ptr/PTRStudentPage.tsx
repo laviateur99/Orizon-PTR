@@ -14,6 +14,8 @@ import { finalScore, TC_CRITERIA, TC_SCALE } from "./evaluation";
 import { initializeTrainingProgramForStudent } from "@/features/programs/firestore";
 import { ATPA_PROGRAM } from "@/features/programs/data";
 import { OFFICIAL_PROGRAMS } from "@/features/programs/modularPrograms";
+import { subscribeManagedPrograms, type ManagedTrainingProgram } from "@/features/programs/management";
+import type { TrainingProgram } from "@/features/programs/types";
 import type { AircraftOption, InstructorOption, PTRActivityCorrection, PTREvaluation, PTRFlightRecord, PTRLesson, PTRLessonHistory, PTRLessonStatus, ReservationOption, TCScore } from "./types";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { canAccessPtr } from "@/features/auth/ptrAccess";
@@ -48,11 +50,11 @@ const recordedStatus=(evaluation:PTREvaluation):PTRLessonStatus=>{
   if(evaluation.finalScore!==undefined)return evaluation.finalScore>=3?"Réussi":"À reprendre";
   return evaluation.lessonStatus==="En cours"?"À reprendre":evaluation.lessonStatus;
 };
-const officialLessonDefinition=(lesson:PTRLesson,student:Student|null)=>{
-  const studentProgram=OFFICIAL_PROGRAMS.find(item=>item.id===student?.trainingProgramId)||
-    OFFICIAL_PROGRAMS.find(item=>item.name===student?.trainingProgramName)||
+const officialLessonDefinition=(lesson:PTRLesson,student:Student|null,programs:TrainingProgram[])=>{
+  const studentProgram=programs.find(item=>item.id===student?.trainingProgramId)||
+    programs.find(item=>item.name===student?.trainingProgramName)||
     (student?.program==="ATP(A) intégré"?ATPA_PROGRAM:undefined)||
-    OFFICIAL_PROGRAMS.find(item=>item.name===student?.program);
+    programs.find(item=>item.name===student?.program);
   const looksLikeAtpaPlan8=String(lesson.lessonNumber)==="8"&&(
     /décrochages?.*glissade/i.test(lesson.title)||
     lesson.components?.some(component=>
@@ -62,7 +64,7 @@ const officialLessonDefinition=(lesson:PTRLesson,student:Student|null)=>{
   );
   const legacyAtpaLesson=lesson.id.startsWith("atpa-")||
     /Manuel de formation\s*[–-]\s*ATP\(A\)/i.test(lesson.sourceManual||"");
-  const program=OFFICIAL_PROGRAMS.find(item=>item.id===lesson.programId)||
+  const program=programs.find(item=>item.id===lesson.programId)||
     studentProgram||
     (legacyAtpaLesson||looksLikeAtpaPlan8?ATPA_PROGRAM:undefined);
   const template=program?.lessons.find(item=>String(item.number)===String(lesson.lessonNumber));
@@ -74,11 +76,12 @@ const officialLessonDefinition=(lesson:PTRLesson,student:Student|null)=>{
     objective:template.objectives.join("\n\n"),
     exercises:template.exercises,
     successCriteria:template.successCriteria,
+    evaluationItems:template.evaluationItems,
     components:template.components.map(component=>({
       modality:component.modality,category:component.category,title:component.title,
       objective:component.objective,hours:component.hours,exercises:component.exercises,
       nextLesson:component.nextLesson,successCriteria:component.successCriteria,
-      manualPage:component.manualPage
+      manualPage:component.manualPage,evaluationItems:component.evaluationItems
     }))
   };
 };
@@ -125,6 +128,7 @@ export function PTRStudentPage({ studentId }: { studentId: string }) {
   const [activityCorrections,setActivityCorrections]=useState<PTRActivityCorrection[]>([]);
   const [instructors, setInstructors] = useState<InstructorOption[]>([]);
   const [aircraft,setAircraft]=useState<AircraftOption[]>([]);
+  const [managedPrograms,setManagedPrograms]=useState<ManagedTrainingProgram[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [selectedComponentIndex,setSelectedComponentIndex]=useState(0);
   const [message, setMessage] = useState("");
@@ -191,7 +195,8 @@ export function PTRStudentPage({ studentId }: { studentId: string }) {
     const offStudent = subscribeStudent(studentId, value=>{setStudent(value);setStudentLoading(false)}, value=>{setStudentError(value.message);setStudentLoading(false)});
     setLessonsLoaded(false);
     const offLessons = subscribeLessons(studentId, { next: value=>{setLessons(value);setLessonsLoaded(true)}, error: value => setError(value.message) });
-    return () => { offStudent(); offLessons(); };
+    const offPrograms=subscribeManagedPrograms(setManagedPrograms,value=>setError(value.message));
+    return () => { offStudent(); offLessons(); offPrograms(); };
   }, [studentId,allowed]);
 
   useEffect(() => {
@@ -227,8 +232,9 @@ export function PTRStudentPage({ studentId }: { studentId: string }) {
     });
   },[lessons,reservations,lessonsLoaded,reservationsLoaded,canManagePtrHistory]);
 
-	  const orderedLessons = useMemo(() => lessons.map(lesson=>officialLessonDefinition(lesson,student)).sort((a,b) =>
-	    a.lessonNumber.localeCompare(b.lessonNumber, undefined, { numeric: true })), [lessons,student]);
+	  const programCatalog=useMemo<TrainingProgram[]>(()=>[...OFFICIAL_PROGRAMS,...managedPrograms.filter(item=>!OFFICIAL_PROGRAMS.some(official=>official.id===item.id))],[managedPrograms]);
+	  const orderedLessons = useMemo(() => lessons.map(lesson=>officialLessonDefinition(lesson,student,programCatalog)).sort((a,b) =>
+	    a.lessonNumber.localeCompare(b.lessonNumber, undefined, { numeric: true })), [lessons,student,programCatalog]);
 	  const preparatoryGroundRows=useMemo(()=>reservations.filter(item=>item.status==="Complété"&&item.type==="Sol")
 	    .sort((a,b)=>a.date.localeCompare(b.date)),[reservations]);
 	  const preparatoryGroundHours=useMemo(()=>preparatoryGroundRows.reduce((sum,item)=>sum+(item.groundTimeHours??Math.max(0,((timeMinutes(item.endTime)||0)-(timeMinutes(item.startTime)||0))/60)),0),[preparatoryGroundRows]);

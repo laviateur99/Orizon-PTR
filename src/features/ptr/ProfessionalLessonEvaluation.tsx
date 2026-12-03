@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ATPA_PROGRAM } from "@/features/programs/data";
 import { saveProfessionalEvaluation } from "./firestore";
 import type {
   InstructorOption,
@@ -18,11 +17,6 @@ type ItemState = {
   comment: string;
 };
 
-function lessonNumberFromPlanId(value?: string) {
-  const match = value?.match(/L(\d+)/);
-  return match ? Number(match[1]) : null;
-}
-
 export function ProfessionalLessonEvaluation({
   studentId,
   lesson,
@@ -36,24 +30,11 @@ export function ProfessionalLessonEvaluation({
   instructors: InstructorOption[];
   onSaved: () => void;
 }) {
-  const lessonNumber =
-    lessonNumberFromPlanId(lesson.lessonPlanId) ||
-    Number(String(lesson.lessonNumber).replace(/\D/g, "")) ||
-    null;
-
-  const programLesson = ATPA_PROGRAM.lessons.find(
-    item => item.number === lessonNumber
-  );
-
   const evaluationItems = useMemo(() => {
-    const values =
-      programLesson?.evaluationItems ||
-      programLesson?.components.flatMap(
-        component => component.evaluationItems || []
-      ) ||
-      [];
+    const direct=lesson.evaluationItems||[];
+    const values=direct.length?direct:(lesson.components?.flatMap(component=>component.evaluationItems||[])||[]);
     return Array.from(new Set(values));
-  }, [programLesson]);
+  }, [lesson.evaluationItems,lesson.components]);
 
   const [items, setItems] = useState<ItemState[]>([]);
   const [instructorId, setInstructorId] = useState("");

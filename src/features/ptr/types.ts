@@ -74,6 +74,7 @@ export type PTRLesson = {
   programRevision?: string;
   sourceManual?: string;
   successCriteria?: string[];
+  evaluationItems?:string[];
   components?: Array<{
     modality: string;
     category: string;
@@ -84,6 +85,7 @@ export type PTRLesson = {
     nextLesson: string;
     successCriteria: string;
     manualPage: number;
+    evaluationItems?:string[];
   }>;
   componentStatuses?: Record<string, PTRLessonStatus>;
   flightRecords?: PTRFlightRecord[];

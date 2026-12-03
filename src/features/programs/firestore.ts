@@ -29,7 +29,8 @@ export async function initializeTrainingProgramForStudent(studentId: string, sel
       exercises: component.exercises,
       nextLesson: component.nextLesson,
       successCriteria: component.successCriteria,
-      manualPage: component.manualPage
+      manualPage: component.manualPage,
+      evaluationItems: component.evaluationItems||[]
     }));
 
     batch.set(ref, {
@@ -46,6 +47,7 @@ export async function initializeTrainingProgramForStudent(studentId: string, sel
       objective: template.objectives.join("\n\n"),
       exercises: template.exercises,
       successCriteria: template.successCriteria,
+      evaluationItems: template.evaluationItems||[],
       components: componentSummary,
       status: "Non commencé",
       linkedReservationId: "",

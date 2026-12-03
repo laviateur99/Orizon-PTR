@@ -1,5 +1,5 @@
 import{describe,expect,it}from"vitest";
-import{isCrewSimulatorSession,isPilotTrainingOnlineSession,isPreparatoryTheorySession,simulatorAssignmentForTheorySession}from"../src/features/theory/types";
+import{isCrewSimulatorSession,isPilotTrainingOnlineSession,isPreparatoryTheorySession,simulatorAssignmentForTheorySession,theoryLicenseStage}from"../src/features/theory/types";
 
 describe("classification des séances B737 en équipage",()=>{
   it("classe le laboratoire B737 en simulateur",()=>expect(simulatorAssignmentForTheorySession({title:"Profil du pilote de ligne - simulateur B737 en équipe de 2 (laboratoire)",topic:""})).toEqual({id:"SIM-737MAX",name:"737MAX",tcId:"ID303264"}));
@@ -22,4 +22,10 @@ describe("classification des leçons préparatoires au sol",()=>{
   it("reconnaît le modèle préparatoire du programme intégré",()=>expect(isPreparatoryTheorySession({title:"Connaissance de l’aéronef",topic:"PL2",program:"Programme intégré",courseTemplateId:"aec-ppl-preparatory"})).toBe(true));
   it("reconnaît un programme explicitement identifié",()=>expect(isPreparatoryTheorySession({title:"Leçons 7 et 8",topic:"PL5",program:"Leçons préparatoires",courseTemplateId:""})).toBe(true));
   it("laisse les examens dans la formation théorique",()=>expect(isPreparatoryTheorySession({title:"Examen sommatif",topic:"PL5",program:"Leçons préparatoires",courseTemplateId:"aec-ppl-preparatory"})).toBe(false));
+});
+
+describe("classement théorique indépendant du programme AEC",()=>{
+  it("respecte le type PPL enregistré par une cohorte",()=>expect(theoryLicenseStage({title:"Cours personnalisé",topic:"",program:"Programme maison",courseTemplateId:"modele-x",courseNumber:"X1",theoryCourseType:"PPL"})).toBe("PPL"));
+  it("respecte le type CPL enregistré par une cohorte",()=>expect(theoryLicenseStage({title:"Cours personnalisé",topic:"",program:"Programme maison",courseTemplateId:"modele-y",courseNumber:"Y1",theoryCourseType:"CPL"})).toBe("CPL"));
+  it("reconnaît un cours CPL historique sans métadonnée",()=>expect(theoryLicenseStage({title:"Préparation CPAER",topic:"",program:"Formation professionnelle",courseTemplateId:"",courseNumber:"",theoryCourseType:undefined})).toBe("CPL"));
 });

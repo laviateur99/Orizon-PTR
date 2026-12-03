@@ -5,13 +5,15 @@ import { subscribeStudent, subscribePreSoloChecklist, subscribeFlightTestRecomme
 import type { FlightTestRecommendation, LicenseStage, PreSoloChecklist, Student, StudentDocument } from "@/features/students/types";
 import { PRE_SOLO_EXERCISES } from "@/features/students/preSoloExercises";
 import { subscribeTheorySessions } from "@/features/theory/firestore";
-import { isPreparatoryTheorySession, type TheorySession } from "@/features/theory/types";
+import { isPreparatoryTheorySession, theoryLicenseStage, type TheorySession } from "@/features/theory/types";
 import { subscribeActivityCorrections, subscribeAircraft, subscribeEvaluations, subscribeInstructors, subscribeLessons, subscribeReservations } from "./firestore";
 import type { AircraftOption, InstructorOption, PTRActivityCorrection, PTREvaluation, PTRLesson, PTRTimeSnapshot, ReservationOption } from "./types";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { canAccessPtr } from "@/features/auth/ptrAccess";
 import { ATPA_PROGRAM } from "@/features/programs/data";
 import { OFFICIAL_PROGRAMS } from "@/features/programs/modularPrograms";
+import { subscribeManagedPrograms, type ManagedTrainingProgram } from "@/features/programs/management";
+import type { TrainingProgram } from "@/features/programs/types";
 import { simulatorAssignmentForLesson, simulatorTypeForTcId } from "@/features/programs/simulatorAssignment";
 
 const BLUE="#315f8f";
@@ -137,12 +139,12 @@ const coversAllExercises=(lesson:PTRLesson|undefined,covered:string[])=>{
   return /revision finale|elements du test en vol|test en vol de pilote prive|tous les exercices/.test(description);
 };
 const exerciseCovered=(index:number,covered:string[],all:boolean)=>all||covered.some(value=>exerciseColumns[index].patterns.some(pattern=>pattern.test(value)));
-const officialLessonDefinition=(lesson:PTRLesson,student:Student|null)=>{
-  const studentProgram=OFFICIAL_PROGRAMS.find(item=>item.id===student?.trainingProgramId)||
-    OFFICIAL_PROGRAMS.find(item=>item.name===student?.trainingProgramName)||
+const officialLessonDefinition=(lesson:PTRLesson,student:Student|null,programs:TrainingProgram[])=>{
+  const studentProgram=programs.find(item=>item.id===student?.trainingProgramId)||
+    programs.find(item=>item.name===student?.trainingProgramName)||
     (student?.program==="ATP(A) intégré"?ATPA_PROGRAM:undefined)||
-    OFFICIAL_PROGRAMS.find(item=>item.name===student?.program);
-  const program=OFFICIAL_PROGRAMS.find(item=>item.id===lesson.programId)||studentProgram||
+    programs.find(item=>item.name===student?.program);
+  const program=programs.find(item=>item.id===lesson.programId)||studentProgram||
     (lesson.id.startsWith("atpa-")||/Manuel de formation\s*[–-]\s*ATP\(A\)/i.test(lesson.sourceManual||"")?ATPA_PROGRAM:undefined);
   const template=program?.lessons.find(item=>String(item.number)===String(lesson.lessonNumber));
   if(!template)return lesson;
@@ -150,11 +152,12 @@ const officialLessonDefinition=(lesson:PTRLesson,student:Student|null)=>{
     ...lesson,
     title:template.title,
     exercises:template.exercises,
+    evaluationItems:template.evaluationItems,
     components:template.components.map(component=>({
       modality:component.modality,category:component.category,title:component.title,
       objective:component.objective,hours:component.hours,exercises:component.exercises,
       nextLesson:component.nextLesson,successCriteria:component.successCriteria,
-      manualPage:component.manualPage
+      manualPage:component.manualPage,evaluationItems:component.evaluationItems
     }))
   };
 };
@@ -172,6 +175,7 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
   const{profile}=useAuth(),allowed=canAccessPtr(profile,studentId);
   const[student,setStudent]=useState<Student|null>(null),[lessons,setLessons]=useState<PTRLesson[]>([]),[evaluations,setEvaluations]=useState<PTREvaluation[]>([]);
   const[reservations,setReservations]=useState<ReservationOption[]>([]),[instructors,setInstructors]=useState<InstructorOption[]>([]),[aircraft,setAircraft]=useState<AircraftOption[]>([]);
+  const[managedPrograms,setManagedPrograms]=useState<ManagedTrainingProgram[]>([]);
   const[activityCorrections,setActivityCorrections]=useState<PTRActivityCorrection[]>([]);
   const[theory,setTheory]=useState<TheorySession[]>([]),[preSolo,setPreSolo]=useState<PreSoloChecklist|null>(null),[recommendation,setRecommendation]=useState<FlightTestRecommendation|null>(null);
   const[documents,setDocuments]=useState<StudentDocument[]>([]);
@@ -189,6 +193,7 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
       subscribeActivityCorrections(studentId,{next:setActivityCorrections,error:fail}),
       subscribeInstructors({next:setInstructors,error:fail}),
       subscribeAircraft({next:setAircraft,error:fail},profile?.role==="Étudiant"),
+      subscribeManagedPrograms(setManagedPrograms,fail),
       subscribeTheorySessions(values=>setTheory(values.filter(item=>item.studentIds.includes(studentId))),fail),
       subscribePreSoloChecklist(studentId,setPreSolo,fail),
       subscribeFlightTestRecommendation(studentId,setRecommendation,fail,stage==="FULL"?"PPL":stage)
@@ -196,14 +201,16 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
     return()=>{document.body.classList.remove("ptr-print-mode");offs.forEach(off=>off());};
   },[studentId,allowed,stage]);
   const reservationLesson=useMemo(()=>new Map(reservations.map(item=>[item.id,lessons.find(value=>value.id===item.lessonPlanId||value.lessonPlanId===item.lessonPlanId||value.linkedReservationId===item.id)])),[reservations,lessons]);
+  const programCatalog=useMemo<TrainingProgram[]>(()=>[...OFFICIAL_PROGRAMS,...managedPrograms.filter(item=>!OFFICIAL_PROGRAMS.some(official=>official.id===item.id))],[managedPrograms]);
+  const selectedProgram=useMemo(()=>programCatalog.find(item=>item.id===student?.trainingProgramId)||programCatalog.find(item=>item.name===student?.trainingProgramName)||programCatalog.find(item=>item.name===student?.program)||(student?.program==="ATP(A) intégré"?ATPA_PROGRAM:undefined),[programCatalog,student]);
   const allCompleted=useMemo(()=>reservations.filter(item=>item.status==="Complété").sort((a,b)=>a.date.localeCompare(b.date)),[reservations]);
   const completed=useMemo(()=>allCompleted.filter(item=>includedInStage(lessonNumberFor(reservationLesson.get(item.id),item),stage)),[allCompleted,reservationLesson,stage]);
   const previousStageCompleted=useMemo(()=>stage==="CPL"?allCompleted.filter(item=>{const number=lessonNumberFor(reservationLesson.get(item.id),item);return number!==undefined&&number<=38&&["Double commande","Solo","Simulateur"].includes(item.type);}):[],[allCompleted,reservationLesson,stage]);
-  const theoryRows=useMemo(()=>theory.filter(item=>item.status==="Complétée"&&(stage==="FULL"||((stage==="LOISIR"||stage==="PPL")?["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""):!["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||"")))).sort((a,b)=>a.date.localeCompare(b.date)),[theory,stage]);
+  const theoryRows=useMemo(()=>theory.filter(item=>item.status==="Complétée"&&(stage==="FULL"||theoryLicenseStage(item)===(stage==="CPL"?"CPL":"PPL"))).sort((a,b)=>a.date.localeCompare(b.date)),[theory,stage]);
   const preparatoryTheorySummaries=useMemo(()=>{
     const rows=theoryRows.filter(item=>item.attendance[studentId]==="Présent"&&isPreparatoryTheorySession(item)).map(item=>{
       const lessonNumbers=[...`${item.courseNumber||""} ${item.title} ${item.topic||""}`.matchAll(/\bPL\s*0*(\d+)\b/gi)].map(match=>Number(match[1])).filter(Number.isFinite);
-      return{...item,lessonNumbers,hours:duration(item.startTime,item.endTime),stage:lessonNumbers.some(number=>number>=39)?"CPL":"PPL"};
+      return{...item,lessonNumbers,hours:duration(item.startTime,item.endTime),stage:lessonNumbers.length?(lessonNumbers.some(number=>number>=39)?"CPL":"PPL"):theoryLicenseStage(item)};
     });
     return["PPL","CPL"].map(label=>{
       const items=rows.filter(item=>item.stage===label),dates=items.map(item=>item.date).filter(Boolean).sort();
@@ -211,19 +218,19 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
     }).filter(item=>item.sessionCount>0);
   },[theoryRows,studentId]);
   const preparatoryGroundRows=useMemo(()=>completed.filter(item=>item.type==="Sol"),[completed]);
-  const lessonMap=useMemo(()=>new Map(lessons.map(item=>[item.id,officialLessonDefinition(item,student)])),[lessons,student]);
+  const lessonMap=useMemo(()=>new Map(lessons.map(item=>[item.id,officialLessonDefinition(item,student,programCatalog)])),[lessons,student,programCatalog]);
   const isDemoStudent=studentId.startsWith("demo-")||normalized(fullName(student)).includes("demonstration");
   const previousStageSummary=useMemo(()=>{
     if(isDemoStudent){
-      return ATPA_PROGRAM.lessons.filter(item=>item.number<=38).flatMap(item=>item.components).reduce((sum,component)=>({flight:sum.flight+Number(component.hours.doubleCommande||0)+Number(component.hours.solo||0),ftd:sum.ftd+Number(component.hours.dev||0)}),{flight:0,ftd:0});
+      return (selectedProgram||ATPA_PROGRAM).lessons.filter(item=>item.number<=38).flatMap(item=>item.components).reduce((sum,component)=>({flight:sum.flight+Number(component.hours.doubleCommande||0)+Number(component.hours.solo||0),ftd:sum.ftd+Number(component.hours.dev||0)}),{flight:0,ftd:0});
     }
     const totals=calculateFlightTotals(previousStageCompleted);
     return{flight:totals.dayDual+totals.dayPic+totals.nightDual+totals.nightPic,ftd:totals.ftd};
-  },[isDemoStudent,previousStageCompleted]);
+  },[isDemoStudent,previousStageCompleted,selectedProgram]);
   const preparatoryGroundDetails=useMemo(()=>{
     const details=preparatoryGroundRows.map(item=>{
     const lesson=lessons.find(value=>value.id===item.lessonPlanId||value.lessonPlanId===item.lessonPlanId);
-    const officialLesson=lesson?officialLessonDefinition(lesson,student):undefined;
+    const officialLesson=lesson?officialLessonDefinition(lesson,student,programCatalog):undefined;
     const lessonNumber=officialLessonNumber(officialLesson,item);
     const reservationTitle=item.title.replace(/^Leçon\s+\d+\s*[—–-]\s*/i,"").trim();
     const title=reservationTitle||officialLesson?.title||item.title;
@@ -249,9 +256,9 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
     if(!isDemoStudent)return details;
     const seen=new Set<string>();
     return details.filter(item=>{if(seen.has(item.officialKey))return false;seen.add(item.officialKey);return true;});
-  },[preparatoryGroundRows,lessons,student,instructors,isDemoStudent]);
+  },[preparatoryGroundRows,lessons,student,instructors,isDemoStudent,programCatalog]);
   const preparatoryGroundSummaries=useMemo(()=>{
-    const hasAdvancedTheory=theoryRows.some(item=>!["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""));
+    const hasAdvancedTheory=theoryRows.some(item=>theoryLicenseStage(item)==="CPL");
     const stages=[
       {label:"PPL",matches:(number:number)=>number<=38},
       {label:"CPL",matches:(number:number)=>number>=39}
@@ -278,7 +285,7 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
       const canonicalIdMatch=item.id.match(/^demo-complete-(\d{3})-(\d+)$/);
       const lessonNumberMatch=item.lessonPlanId.match(/-L?(\d+)(?:-|$)/i)||item.lessonPlanId.match(/-(\d+)$/)||item.title.match(/Leçon\s+(\d+)/i);
       const lessonNumber=canonicalIdMatch?Number(canonicalIdMatch[1]):lessonNumberMatch?Number(lessonNumberMatch[1]):undefined;
-      const programLesson=lessonNumber===undefined?undefined:ATPA_PROGRAM.lessons.find(value=>value.number===lessonNumber);
+      const programLesson=lessonNumber===undefined?undefined:(selectedProgram||ATPA_PROGRAM).lessons.find(value=>value.number===lessonNumber);
       const zeroBasedMatch=item.lessonComponentId?.match(/::(\d+)$/);
       const oneBasedMatch=item.lessonComponentId?.match(/-(\d+)$/);
       let componentIndex=canonicalIdMatch?Number(canonicalIdMatch[2]):zeroBasedMatch?Number(zeroBasedMatch[1]):oneBasedMatch?Number(oneBasedMatch[1])-1:-1;
@@ -310,12 +317,12 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
       const scale=(value:number|undefined)=>currentTotal>0?Math.round(Number(value||0)/currentTotal*flight*10)/10:0;
       return[{...item,aircraftId:item.aircraftId||demoAircraftId,type:role==="PIC"?"Solo":"Double commande",flightCrewRole:role,dayHours:day,nightHours:night,ftdHours:0,instrumentAircraftHours:scale(item.instrumentAircraftHours),crossCountryDayHours:scale(item.crossCountryDayHours),crossCountryNightHours:scale(item.crossCountryNightHours)}];
     });
-  },[completed,isDemoStudent,aircraft]);
+  },[completed,isDemoStudent,aircraft,selectedProgram]);
   const flightPages=useMemo(()=>chunkItems(flightEntries,16),[flightEntries]);
   const theoryStickers=useMemo(()=>{
     const present=theoryRows.filter(item=>item.attendance[studentId]==="Présent"),program=normalized(`${student?.program||""} ${student?.programType||""} ${student?.trainingProgramName||""}`);
     if(!present.length)return[];
-    const integrated=/integre|atp/.test(program),professional=/cpl|professionnel/.test(program),advanced=present.some(item=>!["aec-ppl-1","aec-ppl-preparatory","aec-ppl-2","aec-night"].includes(item.courseTemplateId||""));
+    const integrated=/integre|atp/.test(program),professional=/cpl|professionnel/.test(program),advanced=present.some(item=>theoryLicenseStage(item)==="CPL");
     if(stage==="LOISIR")return[];
     if(stage==="PPL")return[integrated?SESSION_ONE_STICKER:PPL_MODULAR_STICKER];
     if(stage==="CPL")return[integrated?(/atp/.test(program)?ATP_STICKER:CPL_INTEGRATED_STICKER):CPL_MODULAR_STICKER];

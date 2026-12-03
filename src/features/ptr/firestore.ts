@@ -81,6 +81,7 @@ export function subscribeLessons(studentId: string, handlers: LiveHandlers<PTRLe
     programRevision: text(data.programRevision),
     sourceManual: text(data.sourceManual),
     successCriteria: list(data.successCriteria),
+    evaluationItems:list(data.evaluationItems),
     componentStatuses: statuses(data.componentStatuses),
     flightRecords:flightRecords(data.flightRecords),
     components: objects(data.components).map(component => ({
@@ -97,7 +98,8 @@ export function subscribeLessons(studentId: string, handlers: LiveHandlers<PTRLe
       exercises: list(component.exercises),
       nextLesson: text(component.nextLesson),
       successCriteria: text(component.successCriteria),
-      manualPage: typeof component.manualPage === "number" ? component.manualPage : 0
+      manualPage: typeof component.manualPage === "number" ? component.manualPage : 0,
+      evaluationItems:list(component.evaluationItems)
     }))
   }), handlers);
 }

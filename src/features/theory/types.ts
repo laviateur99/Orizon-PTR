@@ -50,6 +50,7 @@ export type TheorySession={
   simulatorName?:string;
   simulatorTcId?:string;
   deliveryMode?:"InPerson"|"Online";
+  theoryCourseType?:TheoryCourseType;
 };
 
 export type TheorySimulatorAssignment={id:string;name:string;tcId:string};
@@ -67,7 +68,13 @@ export const isPilotTrainingOnlineSession=(value:Pick<TheorySession,"title"|"top
 };
 const normalizedTheoryText=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 export const isTheoryAssessment=(session:Pick<TheorySession,"title"|"topic">)=>/\bexamen\b|\bevaluation\b/.test(normalizedTheoryText(`${session.title} ${session.topic||""}`));
-export const isPreparatoryTheorySession=(session:Pick<TheorySession,"title"|"topic"|"program"|"courseTemplateId">)=>!isTheoryAssessment(session)&&(session.courseTemplateId==="aec-ppl-preparatory"||normalizedTheoryText(session.program).includes("lecons preparatoires"));
+export const isPreparatoryTheorySession=(session:Pick<TheorySession,"title"|"topic"|"program"|"courseTemplateId">)=>!isTheoryAssessment(session)&&(session.courseTemplateId==="aec-ppl-preparatory"||normalizedTheoryText(`${session.program} ${session.title} ${session.topic||""}`).includes("lecons preparatoires"));
+export const theoryLicenseStage=(session:Pick<TheorySession,"title"|"topic"|"program"|"courseTemplateId"|"courseNumber"|"theoryCourseType">):"PPL"|"CPL"=>{
+  if(session.theoryCourseType==="CPL")return"CPL";
+  if(session.theoryCourseType==="PPL")return"PPL";
+  const text=normalizedTheoryText(`${session.courseTemplateId||""} ${session.courseNumber||""} ${session.program} ${session.title} ${session.topic||""}`);
+  return /\b(cpl|atpl|cpaer|inrat)\b|pilote professionnel|multimoteur|vol aux instruments/.test(text)?"CPL":"PPL";
+};
 
 export type TheoryScheduleImportRecord={
   id:string;
