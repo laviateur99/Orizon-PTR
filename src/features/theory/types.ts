@@ -51,10 +51,14 @@ export type TheorySession={
   simulatorTcId?:string;
 };
 
-export const isB737CrewSimulatorSession=(value:Pick<TheorySession,"title"|"topic">)=>{
+export type TheorySimulatorAssignment={id:string;name:string;tcId:string};
+export const simulatorAssignmentForTheorySession=(value:Pick<TheorySession,"title"|"topic">):TheorySimulatorAssignment|undefined=>{
   const text=`${value.title} ${value.topic}`.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-  return /profil.*pilote.*ligne/.test(text)&&/(?:b737|737)/.test(text)&&/equipe.*2/.test(text);
+  if(/profil.*pilote.*ligne/.test(text)&&/(?:b737|737)/.test(text)&&/equipe.*2/.test(text))return{id:"SIM-737MAX",name:"737MAX",tcId:"ID303264"};
+  if(/simulateur.*be20/.test(text)&&/equipe.*2/.test(text))return{id:"SIM-DCX",name:"DCX",tcId:"3226"};
+  return undefined;
 };
+export const isCrewSimulatorSession=(value:Pick<TheorySession,"title"|"topic">)=>Boolean(simulatorAssignmentForTheorySession(value));
 
 export type TheoryScheduleImportRecord={
   id:string;

@@ -3,7 +3,7 @@ import {db} from "@/services/firebase/client";
 import {withSchoolOrg} from "@/features/organizations/scope";
 import type{SchedulerEvent}from"@/features/scheduler/types";
 import{schedulerEventPayload}from"@/features/scheduler/firestore";
-import{isB737CrewSimulatorSession,type TheoryCohort,type TheoryCohortLifecycleActor,type TheoryCohortStatus,type TheoryScheduleImportRecord,type TheorySession}from"./types";
+import{simulatorAssignmentForTheorySession,type TheoryCohort,type TheoryCohortLifecycleActor,type TheoryCohortStatus,type TheoryScheduleImportRecord,type TheorySession}from"./types";
 
 const text=(value:unknown)=>typeof value==="string"?value:"";
 const strings=(value:unknown)=>Array.isArray(value)?value.filter((item):item is string=>typeof item==="string"):[];
@@ -53,11 +53,11 @@ export async function assignStudentToTheoryCohort(studentId:string,cohortId:stri
   await batch.commit();
 }
 const minutes=(value:string)=>{const[hour,minute]=value.split(":").map(Number);return hour*60+minute;};
-const theorySessionEvent=(value:TheorySession):SchedulerEvent=>{const simulator=value.activityType==="Simulator"||isB737CrewSimulatorSession(value),hours=Math.round((minutes(value.endTime)-minutes(value.startTime))/6)/10;return{
-    id:`theory-${value.id}`,theoreticalSessionId:value.id,date:value.date,resourceId:simulator?(value.simulatorId||"SIM-737MAX"):value.instructorId,primaryResourceId:simulator?(value.simulatorId||"SIM-737MAX"):undefined,
+const theorySessionEvent=(value:TheorySession):SchedulerEvent=>{const inferred=simulatorAssignmentForTheorySession(value),simulator=value.activityType==="Simulator"||Boolean(inferred),simulatorId=value.simulatorId||inferred?.id,simulatorTcId=value.simulatorTcId||inferred?.tcId,hours=Math.round((minutes(value.endTime)-minutes(value.startTime))/6)/10;return{
+    id:`theory-${value.id}`,theoreticalSessionId:value.id,date:value.date,resourceId:simulator?(simulatorId||"SIM-737MAX"):value.instructorId,primaryResourceId:simulator?(simulatorId||"SIM-737MAX"):undefined,
     instructorId:value.instructorId,roomId:simulator?undefined:value.roomId||undefined,participantStudentIds:value.studentIds,participantStudentNames:value.studentNames,theoryAttendance:value.attendance,
     type:simulator?"Simulateur":"Cours théorique",reservationType:simulator?"Simulator":"Ground",startMinutes:minutes(value.startTime),endMinutes:minutes(value.endTime),
-    title:`${simulator?"Simulateur":"Théorie"} — ${value.title}`,notes:[value.topic,value.cohortName,value.notes].filter(Boolean).join(" · "),simulatorTcId:simulator?(value.simulatorTcId||"ID303264"):undefined,
+    title:`${simulator?"Simulateur":"Théorie"} — ${value.title}`,notes:[value.topic,value.cohortName,value.notes].filter(Boolean).join(" · "),simulatorTcId:simulator?simulatorTcId:undefined,
     groundTimeHours:value.status==="Complétée"?hours:undefined,ftdHours:simulator&&value.status==="Complétée"?hours:undefined,
     status:value.status==="Complétée"?"Complété":value.status==="Annulée"?"Annulé":"Planifié"
 };};
@@ -65,8 +65,8 @@ export async function saveTheorySessions(values:TheorySession[]){
   const batch=writeBatch(db);
   values.forEach(value=>{
     const event=theorySessionEvent(value);
-    const simulator=value.activityType==="Simulator"||isB737CrewSimulatorSession(value);
-    batch.set(doc(db,"theorySessions",value.id),{...withoutUndefined(value as unknown as Record<string,unknown>),activityType:simulator?"Simulator":"Theory",simulatorId:simulator?(value.simulatorId||"SIM-737MAX"):null,simulatorName:simulator?(value.simulatorName||"737MAX"):null,simulatorTcId:simulator?(value.simulatorTcId||"ID303264"):null,additionalStudentIds:value.additionalStudentIds||[],additionalParticipantsVersion:2,updatedAt:serverTimestamp()},{merge:true});
+    const inferred=simulatorAssignmentForTheorySession(value),simulator=value.activityType==="Simulator"||Boolean(inferred);
+    batch.set(doc(db,"theorySessions",value.id),{...withoutUndefined(value as unknown as Record<string,unknown>),activityType:simulator?"Simulator":"Theory",simulatorId:simulator?(value.simulatorId||inferred?.id||"SIM-737MAX"):null,simulatorName:simulator?(value.simulatorName||inferred?.name||"737MAX"):null,simulatorTcId:simulator?(value.simulatorTcId||inferred?.tcId||"ID303264"):null,additionalStudentIds:value.additionalStudentIds||[],additionalParticipantsVersion:2,updatedAt:serverTimestamp()},{merge:true});
     batch.set(doc(db,"reservations",event.id),withSchoolOrg({...schedulerEventPayload(event),roomId:event.roomId||null,updatedAt:serverTimestamp()}),{merge:true});
   });
   await batch.commit();
