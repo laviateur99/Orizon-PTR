@@ -100,6 +100,74 @@ export async function createTestData() {
 }
 
 const DEMO_COMPLETE_STUDENT_ID = "demo-atpa-complete";
+const DEMO_NIGHT_STUDENT_ID = "demo-atpa-night";
+const DEMO_STUDENT_IDS = new Set([DEMO_COMPLETE_STUDENT_ID, DEMO_NIGHT_STUDENT_ID]);
+
+const dateKey = (value: Date) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+const addDay = (value: Date) => { const result = new Date(value); result.setDate(result.getDate() + 1); return result; };
+const nextWeekday = (value: Date) => { let result = addDay(value); while (result.getDay() === 0 || result.getDay() === 6) result = addDay(result); return result; };
+const clockFromMinutes = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+
+export async function alignDemoTheoryTimeline() {
+  const [sessionsSnapshot, reservationsSnapshot] = await Promise.all([
+    getDocs(collection(db, "theorySessions")),
+    getDocs(query(collection(db, "reservations"), ...schoolScope())),
+  ]);
+  const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  const selected = sessionsSnapshot.docs.filter(item => {
+    const data = item.data(), attendance = data.attendance && typeof data.attendance === "object" ? data.attendance as Record<string, unknown> : {};
+    return data.status === "Complétée" && strings(data.studentIds).some(id => DEMO_STUDENT_IDS.has(id) && attendance[id] === "Présent");
+  }).sort((a, b) => {
+    const left = `${String(a.data().date || "")} ${String(a.data().startTime || "")} ${a.id}`;
+    const right = `${String(b.data().date || "")} ${String(b.data().startTime || "")} ${b.id}`;
+    return left.localeCompare(right);
+  });
+  if (!selected.length) throw new Error("Aucune séance théorique complétée n’est liée aux dossiers de démonstration.");
+  const shared = selected.filter(item => strings(item.data().studentIds).some(id => !DEMO_STUDENT_IDS.has(id)));
+  if (shared.length) throw new Error(`${shared.length} séance(s) comprennent aussi un étudiant non fictif; aucune date n’a été modifiée.`);
+
+  const selectedReservationIds = new Set(selected.map(item => `theory-${item.id}`));
+  const reservationIds = new Set(reservationsSnapshot.docs.map(item => item.id));
+  const missingReservations = [...selectedReservationIds].filter(id => !reservationIds.has(id));
+  if (missingReservations.length) throw new Error(`${missingReservations.length} séance(s) fictive(s) n’ont plus de réservation associée; aucune date n’a été modifiée.`);
+  const instructorIds = new Set(selected.map(item => String(item.data().instructorId || "")).filter(Boolean));
+  const blockedDates = new Set<string>();
+  reservationsSnapshot.docs.forEach(item => {
+    if (selectedReservationIds.has(item.id)) return;
+    const data = item.data();
+    if (data.status === "Annulé") return;
+    const involvesDemo = DEMO_STUDENT_IDS.has(String(data.studentId || "")) || strings(data.participantStudentIds).some(id => DEMO_STUDENT_IDS.has(id));
+    if (involvesDemo || instructorIds.has(String(data.instructorId || ""))) blockedDates.add(String(data.date || ""));
+  });
+
+  const assignments: Array<{sessionRef:DocumentReference;reservationRef:DocumentReference;date:string;startTime:string;endTime:string;startMinutes:number;endMinutes:number}> = [];
+  let day = new Date("2026-03-02T12:00:00-05:00"), slot = 0, firstSlotEnd = 0;
+  for (const item of selected) {
+    const data = item.data();
+    const [fromHour, fromMinute] = String(data.startTime || "09:00").split(":").map(Number);
+    const [toHour, toMinute] = String(data.endTime || "12:00").split(":").map(Number);
+    const duration = Math.max(30, (toHour * 60 + toMinute) - (fromHour * 60 + fromMinute));
+    while (blockedDates.has(dateKey(day)) || (slot === 1 && (firstSlotEnd > 13 * 60 || 13 * 60 + duration > 18 * 60))) {
+      day = nextWeekday(day); slot = 0; firstSlotEnd = 0;
+    }
+    const startMinutes = slot === 0 ? 9 * 60 : 13 * 60;
+    const endMinutes = startMinutes + duration;
+    assignments.push({sessionRef:item.ref,reservationRef:doc(db,"reservations",`theory-${item.id}`),date:dateKey(day),startTime:clockFromMinutes(startMinutes),endTime:clockFromMinutes(endMinutes),startMinutes,endMinutes});
+    if (slot === 0 && endMinutes <= 13 * 60) { slot = 1; firstSlotEnd = endMinutes; }
+    else { day = nextWeekday(day); slot = 0; firstSlotEnd = 0; }
+  }
+  if (assignments.at(-1)!.date > "2026-11-24") throw new Error("La chronologie corrigée dépasse la fin prévue du dossier de démonstration; aucune date n’a été modifiée.");
+
+  for (let start = 0; start < assignments.length; start += Math.floor(BATCH_LIMIT / 2)) {
+    const batch = writeBatch(db);
+    assignments.slice(start, start + Math.floor(BATCH_LIMIT / 2)).forEach(item => {
+      batch.update(item.sessionRef,{date:item.date,startTime:item.startTime,endTime:item.endTime,demoTimelineAligned:true,updatedAt:serverTimestamp()});
+      batch.update(item.reservationRef,{date:item.date,startMinutes:item.startMinutes,endMinutes:item.endMinutes,demoTimelineAligned:true,updatedAt:serverTimestamp()});
+    });
+    await batch.commit();
+  }
+  return {sessions:assignments.length,firstDate:assignments[0].date,lastDate:assignments.at(-1)!.date};
+}
 
 const isoDateBetween = (position: number, total: number) => {
   const start = new Date("2025-03-03T12:00:00-05:00");
