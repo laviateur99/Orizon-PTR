@@ -20,6 +20,7 @@ export function StudentTheoryRecordPanel({studentId,selfService}:{studentId:stri
       <div className="student-theory-list">{items.map(item=>{const status=item.status==="Complétée"?(item.attendance[studentId]||"Non consignée"):item.status;return <article className={status==="Présent"?"present":status==="Absent"?"absent":""} key={item.id}><div><strong>{item.date} · {item.startTime}–{item.endTime} — {item.title}</strong><span>{item.instructorName} · {item.roomName||"Local non précisé"}{item.topic?` · ${item.topic}`:""}</span></div><div><b>{status}</b><small>{status==="Présent"?`${duration(item).toFixed(1)} h créditée(s)`:status==="Absent"?"0 h créditée":"—"}</small></div></article>})}{!items.length&&<p>Aucune inscription dans ce registre.</p>}</div>
     </details>;
   };
-  const preparatory=ordered.filter(isPreparatoryTheorySession),theory=ordered.filter(item=>!isPreparatoryTheorySession(item));
+  const instructional=ordered.filter(item=>item.activityType!=="Simulator");
+  const preparatory=instructional.filter(isPreparatoryTheorySession),theory=instructional.filter(item=>!isPreparatoryTheorySession(item));
   return <>{error&&<div className="notice error">{error}</div>}{renderRecord("Formation théorique",theory)}{renderRecord("Programme intégré — Leçons préparatoires",preparatory)}</>;
 }

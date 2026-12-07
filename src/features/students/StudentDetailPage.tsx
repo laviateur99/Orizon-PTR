@@ -18,8 +18,8 @@ import{subscribeTrainingProgressObjectives}from"@/features/training-progress/obj
 import{subscribeTrainingCohorts}from"@/features/training-cohorts/firestore";
 import type{TrainingCohort}from"@/features/training-cohorts/types";
 import { PreSoloChecklistPanel } from "./PreSoloChecklistPanel";
-import { assignStudentToTheoryCohort, subscribeTheoryCohorts } from "@/features/theory/firestore";
-import type { TheoryCohort } from "@/features/theory/types";
+import { assignStudentToTheoryCohort, subscribeTheoryCohorts, subscribeTheorySessionsForStudent } from "@/features/theory/firestore";
+import {isPreparatoryTheorySession,type TheoryCohort,type TheorySession} from "@/features/theory/types";
 import { StudentTheoryRecordPanel } from "@/features/theory/StudentTheoryRecordPanel";
 import { FlightTestRecommendationPanel } from "./FlightTestRecommendationPanel";
 import { DutyRestPanel } from "@/features/duty/DutyRestPanel";
@@ -32,6 +32,7 @@ const scheduledHours=(start:string,end:string)=>{
   const from=parse(start),to=parse(end);
   return from!==undefined&&to!==undefined&&to>=from?(to-from)/60:0;
 };
+const theorySessionHours=(session:TheorySession)=>scheduledHours(session.startTime,session.endTime);
 const reservationDuration=(r:StudentReservation)=>{
   if((r.type==="Double commande"||r.type==="Solo")&&r.hobbsStart!==undefined&&r.hobbsEnd!==undefined)return Math.max(0,r.hobbsEnd-r.hobbsStart);
   if((r.type==="Double commande"||r.type==="Solo")&&r.airtimeMinutes)return r.airtimeMinutes/60;
@@ -49,12 +50,12 @@ export function StudentDetailPage({studentId}:{studentId:string}){
  const{profile}=useAuth();
  const restricted=profile?.role==="Étudiant";
  const allowed=canAccessStudent(profile,studentId);
- const router=useRouter(); const [student,setStudent]=useState<Student|null>(null); const [instructors,setInstructors]=useState<InstructorOption[]>([]); const [managedPrograms,setManagedPrograms]=useState<ManagedTrainingProgram[]>([]); const [trainingObjectives,setTrainingObjectives]=useState<TrainingProgressMilestone[]>([]); const [trainingCohorts,setTrainingCohorts]=useState<TrainingCohort[]>([]); const [theoryCohorts,setTheoryCohorts]=useState<TheoryCohort[]>([]); const [docs,setDocs]=useState<StudentDocument[]>([]); const [notes,setNotes]=useState<StudentNote[]>([]); const [history,setHistory]=useState<StudentHistoryItem[]>([]); const [lessons,setLessons]=useState<StudentLesson[]>([]); const [lessonEvaluations,setLessonEvaluations]=useState<StudentLessonEvaluation[]>([]); const [reservations,setReservations]=useState<StudentReservation[]>([]); const [tab,setTab]=useState<Tab>("Résumé"); const [loading,setLoading]=useState(true); const [message,setMessage]=useState(""); const [error,setError]=useState(""); const [noteText,setNoteText]=useState("");
+ const router=useRouter(); const [student,setStudent]=useState<Student|null>(null); const [instructors,setInstructors]=useState<InstructorOption[]>([]); const [managedPrograms,setManagedPrograms]=useState<ManagedTrainingProgram[]>([]); const [trainingObjectives,setTrainingObjectives]=useState<TrainingProgressMilestone[]>([]); const [trainingCohorts,setTrainingCohorts]=useState<TrainingCohort[]>([]); const [theoryCohorts,setTheoryCohorts]=useState<TheoryCohort[]>([]); const [theorySessions,setTheorySessions]=useState<TheorySession[]>([]); const [docs,setDocs]=useState<StudentDocument[]>([]); const [notes,setNotes]=useState<StudentNote[]>([]); const [history,setHistory]=useState<StudentHistoryItem[]>([]); const [lessons,setLessons]=useState<StudentLesson[]>([]); const [lessonEvaluations,setLessonEvaluations]=useState<StudentLessonEvaluation[]>([]); const [reservations,setReservations]=useState<StudentReservation[]>([]); const [tab,setTab]=useState<Tab>("Résumé"); const [loading,setLoading]=useState(true); const [message,setMessage]=useState(""); const [error,setError]=useState(""); const [noteText,setNoteText]=useState("");
  const [docForm,setDocForm]=useState({type:"Certificat médical" as StudentDocumentType,number:"",issueDate:"",expiryDate:"",notes:""});
  useEffect(()=>{
    if(!allowed)return;
    const errs=(e:Error)=>setError(e.message);
-   const u=[subscribeStudent(studentId,x=>{setStudent(x);setLoading(false)},errs),subscribeInstructors({next:setInstructors,error:errs}),subscribeDocuments(studentId,{next:setDocs,error:errs}),subscribeNotes(studentId,{next:setNotes,error:errs}),subscribeHistory(studentId,{next:setHistory,error:errs}),subscribeLessons(studentId,{next:setLessons,error:errs}),subscribeLessonEvaluations(studentId,{next:setLessonEvaluations,error:errs}),subscribeReservations(studentId,{next:setReservations,error:errs})];
+   const u=[subscribeStudent(studentId,x=>{setStudent(x);setLoading(false)},errs),subscribeInstructors({next:setInstructors,error:errs}),subscribeDocuments(studentId,{next:setDocs,error:errs}),subscribeNotes(studentId,{next:setNotes,error:errs}),subscribeHistory(studentId,{next:setHistory,error:errs}),subscribeLessons(studentId,{next:setLessons,error:errs}),subscribeLessonEvaluations(studentId,{next:setLessonEvaluations,error:errs}),subscribeReservations(studentId,{next:setReservations,error:errs}),subscribeTheorySessionsForStudent(studentId,setTheorySessions,errs)];
    if(!restricted)u.push(subscribeManagedPrograms(setManagedPrograms,errs),subscribeTrainingProgressObjectives(setTrainingObjectives,errs),subscribeTrainingCohorts(setTrainingCohorts,errs),subscribeTheoryCohorts(setTheoryCohorts,errs));
    return()=>u.forEach(x=>x());
  },[studentId,allowed,restricted]);
@@ -68,8 +69,7 @@ export function StudentDetailPage({studentId}:{studentId:string}){
  const actualHours=useMemo(()=>{
    const demoSimulatorComponents=new Set<string>();
    const totals=reservations.filter(item=>item.status==="Complété").reduce((total,item)=>{
-     if(item.type==="Sol"&&item.attendanceStatus==="Présent")total.theory+=item.groundTimeHours??scheduledHours(item.startTime,item.endTime);
-     else if(item.type==="Sol"&&item.attendanceStatus===undefined)total.preparatory+=item.groundTimeHours??scheduledHours(item.startTime,item.endTime);
+     if(item.type==="Sol"&&item.attendanceStatus===undefined)total.preparatory+=item.groundTimeHours??scheduledHours(item.startTime,item.endTime);
      else if(item.type==="Simulateur"){
        const componentKey=item.lessonComponentId||`${item.lessonPlanId||""}:${item.title}`;
        if(!studentId.startsWith("demo-atpa-")||!demoSimulatorComponents.has(componentKey)){
@@ -80,9 +80,10 @@ export function StudentDetailPage({studentId}:{studentId:string}){
      else if(item.type==="Double commande"||item.type==="Solo")total.flight+=item.hobbsStart!==undefined&&item.hobbsEnd!==undefined?Math.max(0,item.hobbsEnd-item.hobbsStart):(item.airtimeMinutes||0)/60;
      return total;
    },{theory:0,preparatory:0,simulator:0,flight:0});
+   totals.theory=theorySessions.filter(item=>item.activityType!=="Simulator"&&!isPreparatoryTheorySession(item)&&item.status==="Complétée"&&item.attendance[studentId]==="Présent").reduce((sum,item)=>sum+theorySessionHours(item),0);
    if(studentId==="demo-atpa-complete")totals.simulator=Math.min(totals.simulator,programHours.simulator);
    return totals;
- },[reservations,studentId]);
+ },[reservations,studentId,theorySessions]);
  const preparatoryGroundLessons=useMemo(()=>reservations.filter(item=>
    item.status==="Complété"&&item.type==="Sol"&&item.attendanceStatus!=="Présent"
  ).sort((a,b)=>a.date.localeCompare(b.date)),[reservations]);
