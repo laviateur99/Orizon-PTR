@@ -28,6 +28,12 @@ describe("operationalWeatherHazards",()=>{
     expect(operationalWeatherHazards("CYQB 071500Z 24025G45KT 1SM SQ BKN008")).toContainEqual({code:"SQ",label:"ligne de grain"});
   });
 
+  it("bloque un phénomène dangereux prévu dans le TAF",()=>{
+    const metar="CYQB 071048Z 06012KT 5SM -RA BR OVC027";
+    const taf="TAF AMD CYQB 071027Z 0710/0806 07012G22KT 3SM FZRA BR OVC012";
+    expect(operationalWeatherHazards(`${metar} ${taf}`)).toContainEqual({code:"FZRA",label:"pluie verglaçante"});
+  });
+
   it("ne bloque pas un orage seulement récent",()=>{
     expect(operationalWeatherHazards("CYQB 071500Z 06008KT 6SM BR OVC020 RETSRA")).toEqual([]);
   });
