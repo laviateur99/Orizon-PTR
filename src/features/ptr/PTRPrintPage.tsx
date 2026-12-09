@@ -334,6 +334,10 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
     const reservation=reservations.find(value=>value.id===item.reservationId),lesson=lessons.find(value=>value.id===item.lessonId)||reservationLesson.get(item.reservationId);
     return includedInStage(lessonNumberFor(lesson,reservation),stage);
   }).sort((a,b)=>(a.date||a.signedAt).localeCompare(b.date||b.signedAt)),[evaluations,reservations,lessons,reservationLesson,stage]);
+  // Des feuilles de taille fixe évitent à Safari de devoir paginer de très grandes
+  // tables pendant plusieurs minutes avant d'afficher son aperçu PDF.
+  const exercisePages=useMemo(()=>chunkItems(sortedEvaluations,8),[sortedEvaluations]);
+  const commentPages=useMemo(()=>chunkItems(sortedEvaluations,7),[sortedEvaluations]);
   const latestInstructorCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>Boolean(item.instructorSignature)),[sortedEvaluations]);
   const latestStudentCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>Boolean(item.studentSignature)),[sortedEvaluations]);
   const groundInstructorCertification=useMemo(()=>[...sortedEvaluations].reverse().find(item=>{
@@ -528,7 +532,7 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
       </PrintSheet>;
     })}
 
-    <PrintSheet number="5" title="Sommaire des exercices en vol" subtitle="Air Exercises Summary">
+    {exercisePages.map((pageEvaluations,pageIndex)=><PrintSheet key={`exercise-page-${pageIndex}`} number="5" title="Sommaire des exercices en vol" subtitle="Air Exercises Summary" referenceDetail={`Feuille ${pageIndex+1} de ${exercisePages.length}`}>
       <table className="print-table exercise-summary">
         <colgroup><col className="exercise-date-column"/><col className="exercise-lesson-column"/><col className="exercise-type-column"/>{exerciseColumns.map((column,index)=><col className="exercise-data-column" key={`${column.number}-${index}`}/>)}</colgroup>
         <thead>
@@ -536,7 +540,7 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
         <tr className="exercise-label-row"><th><span>Date</span></th><th><span>Leçon</span></th><th><span>Type</span></th>{exerciseColumns.map((column,index)=><th key={`${column.number}-${column.label}-${index}`}><span>{column.label}</span></th>)}</tr>
         <tr className="exercise-number-row"><th></th><th></th><th></th>{exerciseColumns.map((column,index)=><th key={`${column.number}-${index}`}>{column.number}</th>)}</tr>
       </thead><tbody>
-        {sortedEvaluations.map(item=>{
+        {pageEvaluations.map(item=>{
           const lesson=lessonMap.get(item.lessonId),reservation=reservations.find(value=>value.id===item.reservationId);
           const code=trainingCode(item,lesson,reservation),covered=relatedExercises(item,lesson),all=coversAllExercises(lesson,covered);
           return <tr key={item.id}><td>{item.date}</td><td>{officialLessonNumber(lesson,reservation)}</td><td className={`training-code code-${code.toLowerCase()}`}>{code}</td>{exerciseColumns.map((column,index)=>{
@@ -544,17 +548,17 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
             return <td key={`${column.number}-${index}`}>{matched?code:""}</td>;
           })}</tr>;
         })}
-        {Array.from({length:Math.max(0,8-sortedEvaluations.length)},(_,row)=><tr className="exercise-empty-row" key={`empty-${row}`}><td></td><td></td><td></td>{exerciseColumns.map((column,index)=><td key={`${column.number}-${index}`}></td>)}</tr>)}
+        {Array.from({length:Math.max(0,8-pageEvaluations.length)},(_,row)=><tr className="exercise-empty-row" key={`empty-${row}`}><td></td><td></td><td></td>{exerciseColumns.map((column,index)=><td key={`${column.number}-${index}`}></td>)}</tr>)}
       </tbody></table>
       <div className="summary-code-legend"><strong>Légende</strong><span><b>F</b> Familiarisation / démonstration</span><span><b>P</b> Instruction préparatoire au sol</span><span><b>D</b> Démonstration et pratique</span><span><b>S</b> Exercice en solo</span><span><b>R</b> Révision</span></div>
-    </PrintSheet>
+    </PrintSheet>)}
 
-    <PrintSheet number="6" title="Commentaires et signatures" subtitle="Instructor's and Student's Respective Comments - Signatures">
+    {commentPages.map((pageEvaluations,pageIndex)=><PrintSheet key={`comment-page-${pageIndex}`} number="6" title="Commentaires et signatures" subtitle="Instructor's and Student's Respective Comments - Signatures" referenceDetail={`Feuille ${pageIndex+1} de ${commentPages.length}`}>
       <table className="print-table print-comments"><thead><tr><th>Date</th><th>Leçon</th><th>Commentaires et mesures correctives</th><th>Instructeur</th><th>Élève</th></tr></thead><tbody>
-        {sortedEvaluations.map(item=>{const lesson=lessonMap.get(item.lessonId),reservation=reservations.find(value=>value.id===item.reservationId);return <tr key={item.id}><td>{item.date}</td><td>{lesson?`${officialLessonNumber(lesson,reservation)} - ${lesson.title}`:""}</td><td>{[item.comments,item.strengths&&`Forces : ${item.strengths}`,item.improvements&&`À améliorer : ${item.improvements}`,item.actions.length&&`Actions : ${item.actions.join(", ")}`].filter(Boolean).join(" | ")}</td><td>{signature({src:item.instructorSignature,alt:"Signature instructeur"})}</td><td>{signature({src:item.studentSignature,alt:"Signature élève"})}</td></tr>})}
+        {pageEvaluations.map(item=>{const lesson=lessonMap.get(item.lessonId),reservation=reservations.find(value=>value.id===item.reservationId);return <tr key={item.id}><td>{item.date}</td><td>{lesson?`${officialLessonNumber(lesson,reservation)} - ${lesson.title}`:""}</td><td>{[item.comments,item.strengths&&`Forces : ${item.strengths}`,item.improvements&&`À améliorer : ${item.improvements}`,item.actions.length&&`Actions : ${item.actions.join(", ")}`].filter(Boolean).join(" | ")}</td><td>{signature({src:item.instructorSignature,alt:"Signature instructeur"})}</td><td>{signature({src:item.studentSignature,alt:"Signature élève"})}</td></tr>})}
       </tbody></table>
-      <footer className="print-document-footer">Document généré le {datePrinted} par Orizon Flight Director - Élève : {fullName(student)}</footer>
-    </PrintSheet>
+      {pageIndex===commentPages.length-1&&<footer className="print-document-footer">Document généré le {datePrinted} par Orizon Flight Director - Élève : {fullName(student)}</footer>}
+    </PrintSheet>)}
   </main>;
 }
 
