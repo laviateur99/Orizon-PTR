@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { OrizonLogo } from "@/components/branding/OrizonLogo";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { SetPasswordPage } from "@/features/auth/SetPasswordPage";
+import { TotpEnrollmentGate } from "@/features/auth/TotpEnrollmentGate";
 import { useAuth } from "@/features/auth/AuthProvider";
 import {canManageAdministration,canViewTestFeedback,pathModule,type AppModule} from "@/features/auth/types";
 import { CommunicationGate } from "@/features/employees/CommunicationGate";
@@ -29,7 +30,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // /maintenance héberge désormais aussi l'onglet OMA (D14, étape 1) : un compte n'ayant que la
   // permission "oma" (ex. rôle global OMA) doit pouvoir y entrer, pas seulement "maintenance".
   const administrationVisible=canManageAdministration(profile)||can("instructors")||can("employees")||can("programs")||can("admin"),allowed=pathname==="/admin"?administrationVisible:pathname.startsWith("/admin/test-feedback")?canViewTestFeedback(profile):pathname==="/maintenance"?(can("maintenance")||can("oma")):can(pathModule(pathname));
-  return (
+  return <TotpEnrollmentGate>{(
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand"><OrizonLogo /></div>
@@ -38,5 +39,5 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
       <main className="main"><CommunicationGate>{allowed?children:<section className="card access-denied"><h1>Accès refusé</h1><p>Votre rôle ne permet pas d’ouvrir cette section.</p><Link className="button" href="/">Retour au tableau de bord</Link></section>}</CommunicationGate></main><FeedbackWidget/>
     </div>
-  );
+  )}</TotpEnrollmentGate>;
 }
