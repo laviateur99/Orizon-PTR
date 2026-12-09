@@ -220,7 +220,8 @@ function mapResource(
     kind === "room" && text(d.resourceKind) === "simulator"
       ? "simulator"
       : kind;
-  const name = text(d.name) || text(d.registration) || `${effective}-${id}`;
+  const employeeName = [text(d.firstName), text(d.lastName)].filter(Boolean).join(" ").trim();
+  const name = text(d.name) || employeeName || text(d.registration) || `${effective}-${id}`;
   const typeLabel = text(d.typeLabel) || text(d.type),
     status = text(d.status);
   const detail =
@@ -294,8 +295,8 @@ export function subscribeResources(
           s.docs
             .filter(
               (item) =>
-                c.kind !== "aircraft" ||
-                text(item.data().status) !== "Hors service",
+                (c.kind !== "aircraft" || text(item.data().status) !== "Hors service") &&
+                (c.kind !== "instructor" || (item.data().active !== false && text(item.data().status) !== "Inactif")),
             )
             .map((i) => mapResource(i.id, i.data(), c.kind)),
         );

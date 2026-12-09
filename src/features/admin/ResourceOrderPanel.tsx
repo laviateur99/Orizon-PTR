@@ -163,7 +163,7 @@ export function ResourceOrderPanel() {
                     <span className="resource-order-number">{index + 1}</span>
                     <div>
                       <strong>{resource.name}</strong>
-                      <small>{resource.detail}</small>
+                      <small>{resource.kind==="instructor"?`Fiche Employé/Instructeur liée${resource.detail?` · ${resource.detail}`:""}`:resource.detail}</small>
                     </div>
                     <div>
                       <button type="button" className="button secondary small" disabled={index === 0} onClick={() => moveResource(group, index, -1)}>↑</button>
