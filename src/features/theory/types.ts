@@ -5,6 +5,7 @@ export type TheoryCohortStatus="Active"|"Terminée"|"Archivée";
 
 export type TheoryCohort={
   id:string;
+  trainingCohortId?:string;
   name:string;
   program:string;
   studentIds:string[];

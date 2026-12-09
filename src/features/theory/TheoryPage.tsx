@@ -13,6 +13,8 @@ import type{TrainingProgressMilestone}from"@/features/programs/types";
 import{CohortTrainingObjectivesPanel}from"@/features/training-progress/CohortTrainingObjectivesPanel";
 import{checkScheduleCompliance}from"@/features/duty/compliance";
 import{TheoryScheduleImport}from"./TheoryScheduleImport";
+import{saveTrainingCohort,subscribeTrainingCohorts}from"@/features/training-cohorts/firestore";
+import type{TrainingCohort}from"@/features/training-cohorts/types";
 
 const today=()=>new Date().toISOString().slice(0,10);
 const currentMonth=()=>today().slice(0,7);
@@ -23,7 +25,7 @@ const eventStudents=(event:SchedulerEvent)=>[event.studentId,...(event.participa
 type TheoryTab="Planification"|"Cohortes"|"Calendrier"|"Registre"|"Historique";
 export function TheoryPage(){
   const{profile}=useAuth();
-  const[students,setStudents]=useState<StudentOption[]>([]),[resources,setResources]=useState<SchedulerResource[]>([]),[events,setEvents]=useState<SchedulerEvent[]>([]),[cohorts,setCohorts]=useState<TheoryCohort[]>([]),[sessions,setSessions]=useState<TheorySession[]>([]),[managedPrograms,setManagedPrograms]=useState<ManagedTrainingProgram[]>([]),[trainingObjectives,setTrainingObjectives]=useState<TrainingProgressMilestone[]>([]);
+  const[students,setStudents]=useState<StudentOption[]>([]),[resources,setResources]=useState<SchedulerResource[]>([]),[events,setEvents]=useState<SchedulerEvent[]>([]),[cohorts,setCohorts]=useState<TheoryCohort[]>([]),[trainingCohorts,setTrainingCohorts]=useState<TrainingCohort[]>([]),[sessions,setSessions]=useState<TheorySession[]>([]),[managedPrograms,setManagedPrograms]=useState<ManagedTrainingProgram[]>([]),[trainingObjectives,setTrainingObjectives]=useState<TrainingProgressMilestone[]>([]);
   const[message,setMessage]=useState(""),[error,setError]=useState("");
   const[activeTab,setActiveTab]=useState<TheoryTab>("Planification");
   const[attendanceSession,setAttendanceSession]=useState<TheorySession|null>(null);
@@ -38,7 +40,7 @@ export function TheoryPage(){
   const[cohortDetails,setCohortDetails]=useState<TheoryCohort|null>(null);
   const[cohort,setCohort]=useState<TheoryCohort>({id:"",name:"",program:"",studentIds:[]});
   const[session,setSession]=useState({courseTemplateId:"",title:"",program:"",topic:"",date:today(),startTime:"09:00",endTime:"12:00",instructorId:"",roomId:"",cohortId:"",studentIds:[] as string[],notes:"",deliveryMode:"InPerson" as "InPerson"|"Online"});
-  useEffect(()=>{const fail=(value:Error)=>setError(value.message);const a=subscribeStudents({next:setStudents,error:fail}),b=subscribeResources({next:setResources,error:fail}),c=subscribeReservations({next:setEvents,error:fail}),d=subscribeTheoryCohorts(setCohorts,fail),e=subscribeTheorySessions(setSessions,fail),f=subscribeManagedPrograms(setManagedPrograms,fail),g=subscribeTrainingProgressObjectives(setTrainingObjectives,fail);return()=>{a();b();c();d();e();f();g();}},[]);
+  useEffect(()=>{const fail=(value:Error)=>setError(value.message);const a=subscribeStudents({next:setStudents,error:fail}),b=subscribeResources({next:setResources,error:fail}),c=subscribeReservations({next:setEvents,error:fail}),d=subscribeTheoryCohorts(setCohorts,fail),e=subscribeTheorySessions(setSessions,fail),f=subscribeManagedPrograms(setManagedPrograms,fail),g=subscribeTrainingProgressObjectives(setTrainingObjectives,fail),h=subscribeTrainingCohorts(setTrainingCohorts,fail);return()=>{a();b();c();d();e();f();g();h();}},[]);
   useEffect(()=>{if(simulatorMigrationHandled.current||!sessions.length||!(profile?.role==="Administrateur"||profile?.role==="Chef instructeur"))return;const values=sessions.flatMap(item=>{const assignment=simulatorAssignmentForTheorySession(item);return item.activityType!=="Simulator"&&assignment?[{...item,activityType:"Simulator" as const,simulatorId:assignment.id,simulatorName:assignment.name,simulatorTcId:assignment.tcId}]:[]});simulatorMigrationHandled.current=true;if(values.length)saveTheorySessions(values).then(()=>setMessage(`${values.length} séance(s) reclassée(s) comme simulateur.`)).catch(value=>setError(value instanceof Error?value.message:"Reclassification des séances simulateur impossible."))},[profile?.role,sessions]);
   useEffect(()=>{if(onlineMigrationHandled.current||!sessions.length||!(profile?.role==="Administrateur"||profile?.role==="Chef instructeur"))return;const values=sessions.filter(item=>item.activityType!=="Simulator"&&item.deliveryMode!=="Online"&&isPilotTrainingOnlineSession(item)).map(item=>({...item,deliveryMode:"Online" as const,roomId:"",roomName:"En ligne"}));onlineMigrationHandled.current=true;if(values.length)saveTheorySessions(values).then(()=>setMessage(`${values.length} séance(s) Pilot Training reclassée(s) en ligne, sans réservation de local ni d’instructeur.`)).catch(value=>setError(value instanceof Error?value.message:"Reclassification des cours Pilot Training impossible."))},[profile?.role,sessions]);
   const instructors=resources.filter(item=>item.kind==="instructor");
@@ -59,7 +61,7 @@ export function TheoryPage(){
   useEffect(()=>{if(requestedSessionHandled.current||!sessions.length)return;const params=new URLSearchParams(window.location.search),id=params.get("session"),tab=params.get("tab");if(tab&&["Planification","Cohortes","Calendrier","Registre","Historique"].includes(tab))setActiveTab(tab as TheoryTab);if(!id)return;const item=sessions.find(value=>value.id===id);if(item){requestedSessionHandled.current=true;setActiveTab("Planification");editSession(item);window.scrollTo({top:0,behavior:"smooth"})}},[sessions]);
   async function submitCohort(event:React.FormEvent){
     event.preventDefault();if(!cohort.name.trim()||!cohort.studentIds.length){setMessage("Le nom et au moins un étudiant sont obligatoires.");return;}
-    const value={...cohort,id:cohort.id||`cohort-${Date.now()}`};await saveTheoryCohort(value);setCohort({id:"",name:"",program:"",studentIds:[]});setMessage("Cohorte enregistrée.");
+    const value={...cohort,id:cohort.id||`cohort-${Date.now()}`};await saveTheoryCohort(value);const linked=trainingCohorts.find(item=>item.id===value.trainingCohortId);if(linked&&profile){await saveTrainingCohort({...linked,name:value.name,studentIds:value.studentIds,status:value.status==="Terminée"?"Terminée":value.status==="Archivée"?"Archivée":"Active",endDate:value.endDate,updatedBy:profile.uid,updatedAt:new Date().toISOString()})}setCohort({id:"",name:"",program:"",studentIds:[]});setMessage(linked?"Cohorte enregistrée et synchronisée avec l’administration.":"Cohorte enregistrée.");
   }
   async function submitSession(event:React.FormEvent){
     event.preventDefault();setMessage("");
