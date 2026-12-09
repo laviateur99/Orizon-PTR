@@ -36,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav>{links.filter(([, ,module])=>can(module)).map(([href,label]) => <Link className={pathname===href||href!=="/"&&pathname.startsWith(href)?"active":""} key={href} href={href}>{label}</Link>)}{administrationVisible?<Link className={pathname.startsWith("/admin")?"active":""} href="/admin">Administration</Link>:null}</nav>
         <div className="sidebar-user"><strong>{profile.name||profile.email}</strong><span>{profile.role}</span><button onClick={logout}>Déconnexion</button></div>
       </aside>
-      <main className="main"><CommunicationGate>{allowed?children:<section className="card access-denied"><h1>Accès refusé</h1><p>Votre rôle ne permet pas d’ouvrir cette section.</p><Link className="button" href="/">Retour au tableau de bord</Link></section>}</CommunicationGate></main>
+      <main className="main"><img className="page-corner-logo" src="/branding/orizon-header-logo.png" alt="Orizon Aviation"/><CommunicationGate>{allowed?children:<section className="card access-denied"><h1>Accès refusé</h1><p>Votre rôle ne permet pas d’ouvrir cette section.</p><Link className="button" href="/">Retour au tableau de bord</Link></section>}</CommunicationGate></main>
     </div>
   )}</TotpEnrollmentGate>;
 }
