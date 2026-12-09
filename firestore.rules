@@ -587,7 +587,7 @@ service cloud.firestore {
         && request.resource.data.studentIds is list
         && request.resource.data.status in ['Planifiée','Active','Terminée','Archivée']
         && request.resource.data.updatedBy == request.auth.uid;
-      allow delete: if false;
+      allow delete: if admin() && resource.data.studentIds.size() == 0;
     }
     match /trainingProgressTargets/{id} {
       // Ancienne structure conservée pour éviter une suppression de données.

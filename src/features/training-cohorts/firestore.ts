@@ -1,4 +1,4 @@
-import{arrayRemove,collection,doc,getDocs,onSnapshot,serverTimestamp,writeBatch,type DocumentData,type FirestoreError,type Unsubscribe}from"firebase/firestore";
+import{arrayRemove,collection,deleteDoc,doc,getDocs,onSnapshot,serverTimestamp,writeBatch,type DocumentData,type FirestoreError,type Unsubscribe}from"firebase/firestore";
 import{db}from"@/services/firebase/client";
 import type{TrainingCohort}from"./types";
 
@@ -17,3 +17,5 @@ export async function saveTrainingCohort(value:TrainingCohort){
  batch.set(doc(db,"trainingCohorts",value.id),{...clean,updatedAtServer:serverTimestamp()},{merge:true});
  await batch.commit();
 }
+
+export async function deleteTrainingCohort(id:string){await deleteDoc(doc(db,"trainingCohorts",id));}
