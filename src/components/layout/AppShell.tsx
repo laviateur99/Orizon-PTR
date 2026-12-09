@@ -7,9 +7,8 @@ import { LoginPage } from "@/features/auth/LoginPage";
 import { SetPasswordPage } from "@/features/auth/SetPasswordPage";
 import { TotpEnrollmentGate } from "@/features/auth/TotpEnrollmentGate";
 import { useAuth } from "@/features/auth/AuthProvider";
-import {canManageAdministration,canViewTestFeedback,pathModule,type AppModule} from "@/features/auth/types";
+import {canManageAdministration,pathModule,type AppModule} from "@/features/auth/types";
 import { CommunicationGate } from "@/features/employees/CommunicationGate";
-import { FeedbackWidget } from "@/components/test/FeedbackWidget";
 
 // Lien "OMA" retiré (D14, étape 1) : l'accès se fait par l'onglet OMA de /maintenance, ou par /oma
 // qui y redirige déjà (redirect() côté serveur, indépendant de cette liste). Un compte purement OMA
@@ -29,7 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if(!profile.active)return <main className="access-state"><section className="card"><h1>Compte suspendu</h1><p>L’accès à ce compte a été désactivé par un administrateur.</p><button className="button secondary" onClick={logout}>Déconnexion</button></section></main>;
   // /maintenance héberge désormais aussi l'onglet OMA (D14, étape 1) : un compte n'ayant que la
   // permission "oma" (ex. rôle global OMA) doit pouvoir y entrer, pas seulement "maintenance".
-  const administrationVisible=canManageAdministration(profile)||can("instructors")||can("employees")||can("programs")||can("admin"),allowed=pathname==="/admin"?administrationVisible:pathname.startsWith("/admin/test-feedback")?canViewTestFeedback(profile):pathname==="/maintenance"?(can("maintenance")||can("oma")):can(pathModule(pathname));
+  const administrationVisible=canManageAdministration(profile)||can("instructors")||can("employees")||can("programs")||can("admin"),allowed=pathname==="/admin"?administrationVisible:pathname==="/maintenance"?(can("maintenance")||can("oma")):can(pathModule(pathname));
   return <TotpEnrollmentGate>{(
     <div className="app-shell">
       <aside className="sidebar">
@@ -37,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav>{links.filter(([, ,module])=>can(module)).map(([href,label]) => <Link className={pathname===href||href!=="/"&&pathname.startsWith(href)?"active":""} key={href} href={href}>{label}</Link>)}{administrationVisible?<Link className={pathname.startsWith("/admin")?"active":""} href="/admin">Administration</Link>:null}</nav>
         <div className="sidebar-user"><strong>{profile.name||profile.email}</strong><span>{profile.role}</span><button onClick={logout}>Déconnexion</button></div>
       </aside>
-      <main className="main"><CommunicationGate>{allowed?children:<section className="card access-denied"><h1>Accès refusé</h1><p>Votre rôle ne permet pas d’ouvrir cette section.</p><Link className="button" href="/">Retour au tableau de bord</Link></section>}</CommunicationGate></main><FeedbackWidget/>
+      <main className="main"><CommunicationGate>{allowed?children:<section className="card access-denied"><h1>Accès refusé</h1><p>Votre rôle ne permet pas d’ouvrir cette section.</p><Link className="button" href="/">Retour au tableau de bord</Link></section>}</CommunicationGate></main>
     </div>
   )}</TotpEnrollmentGate>;
 }
