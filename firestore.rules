@@ -415,7 +415,7 @@ service cloud.firestore {
       allow create: if has('theory');
       allow update: if has('theory')
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status','endDate','lifecycleUpdatedAt','lifecycleUpdatedBy','lifecycleReason']) || ptrCorrectionManager());
-      allow delete: if isAdmin();
+      allow delete: if admin();
     }
     match /theoryCohortHistory/{id} {
       allow read, create: if ptrCorrectionManager();
