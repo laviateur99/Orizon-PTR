@@ -1,9 +1,9 @@
 import {
-  addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query,
-  serverTimestamp, setDoc, updateDoc, where,
+  addDoc, arrayRemove, collection, deleteDoc, doc, getDocs, onSnapshot, orderBy, query,
+  serverTimestamp, setDoc, updateDoc, where, writeBatch,
   type DocumentData, type FirestoreError, type Unsubscribe,
 } from "firebase/firestore";
-import { db } from "@/services/firebase/client";
+import { auth, db } from "@/services/firebase/client";
 import { schoolScope } from "@/features/organizations/scope";
 import type {
   InstructorOption, Student, StudentDocument, StudentHistoryItem,
@@ -54,7 +54,14 @@ export async function saveStudent(student: Student, exists: boolean) {
   const ref = doc(db, "students", student.id);
   if (exists) await updateDoc(ref, payload); else await setDoc(ref, { ...payload, createdAt: serverTimestamp() });
 }
-export async function removeStudent(id: string) { await deleteDoc(doc(db, "students", id)); }
+export async function removeStudent(id: string) {
+  const [trainingCohorts,theoryCohorts]=await Promise.all([getDocs(collection(db,"trainingCohorts")),getDocs(collection(db,"theoryCohorts"))]);
+  const batch=writeBatch(db),now=new Date().toISOString(),actor=auth.currentUser?.uid||"";
+  batch.delete(doc(db,"students",id));
+  trainingCohorts.docs.forEach(item=>{const ids=Array.isArray(item.data().studentIds)?item.data().studentIds:[];if(ids.includes(id))batch.update(item.ref,{studentIds:arrayRemove(id),updatedBy:actor,updatedAt:now,updatedAtServer:serverTimestamp()})});
+  theoryCohorts.docs.forEach(item=>{const ids=Array.isArray(item.data().studentIds)?item.data().studentIds:[];if(ids.includes(id))batch.update(item.ref,{studentIds:arrayRemove(id),updatedAt:serverTimestamp()})});
+  await batch.commit();
+}
 
 export function subscribePreSoloChecklist(studentId:string,next:(value:PreSoloChecklist|null)=>void,error:(e:FirestoreError)=>void):Unsubscribe {
   return onSnapshot(doc(db,"preSoloChecklists",studentId),snap=>next(snap.exists()?snap.data() as PreSoloChecklist:null),error);
