@@ -180,6 +180,7 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
   const[theory,setTheory]=useState<TheorySession[]>([]),[preSolo,setPreSolo]=useState<PreSoloChecklist|null>(null),[recommendation,setRecommendation]=useState<FlightTestRecommendation|null>(null);
   const[documents,setDocuments]=useState<StudentDocument[]>([]);
   const[error,setError]=useState("");
+  const[pdfProgress,setPdfProgress]=useState(0);
   useEffect(()=>{
     if(!allowed)return;
     document.body.classList.add("ptr-print-mode");
@@ -374,14 +375,49 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
     const pic=role==="PIC"?fullName(student):(instructor?.name||"");
     return <tr className={className} key={key}><td>{item.date}</td><td>{isSimulator?simulatorType:plane?.type||""}</td><td>{isSimulator?simulatorId:plane?.registration||""}</td><td>{pic}</td><td>{!isSimulator&&role==="Double"?hours(day):""}</td><td>{!isSimulator&&role==="PIC"?hours(day):""}</td><td>{!isSimulator&&role==="Double"?hours(night):""}</td><td>{!isSimulator&&role==="PIC"?hours(night):""}</td><td>{isSimulator?"":hours(instrument)}</td><td>{hours(ftd)}</td><td>{!isSimulator&&role==="Double"?hours(xcDay):""}</td><td>{!isSimulator&&role==="PIC"?hours(xcDay):""}</td><td>{!isSimulator&&role==="Double"?hours(xcNight):""}</td><td>{!isSimulator&&role==="PIC"?hours(xcNight):""}</td><td>{item.routeFrom||""}</td><td>{item.routeTo||""}</td></tr>;
   };
-  const print=()=>window.print();
+  const downloadPdf=async()=>{
+    if(pdfProgress)return;
+    setError("");
+    try{
+      const sheets=Array.from(document.querySelectorAll<HTMLElement>(".ptr-cover-sheet,.ptr-print-sheet"));
+      if(!sheets.length)throw new Error("Aucune page du PTR n’est prête.");
+      setPdfProgress(1);
+      const[{default:html2canvas},{PDFDocument}]=await Promise.all([import("html2canvas"),import("pdf-lib")]);
+      const pdf=await PDFDocument.create();
+      const pageWidth=792,pageHeight=612,margin=12;
+      for(let index=0;index<sheets.length;index+=1){
+        const canvas=await html2canvas(sheets[index],{
+          backgroundColor:"#ffffff",scale:1.35,useCORS:true,logging:false,
+          windowWidth:Math.max(1120,document.documentElement.clientWidth),
+          onclone:cloned=>{cloned.querySelectorAll<HTMLElement>(".ptr-print-toolbar,.feedback-widget,.page-corner-logo").forEach(element=>{element.style.display="none";});}
+        });
+        const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Impossible de convertir une page du PTR.")),"image/jpeg",.9));
+        const image=await pdf.embedJpg(await blob.arrayBuffer());
+        const ratio=Math.min((pageWidth-margin*2)/image.width,(pageHeight-margin*2)/image.height);
+        const width=image.width*ratio,height=image.height*ratio;
+        const page=pdf.addPage([pageWidth,pageHeight]);
+        page.drawImage(image,{x:(pageWidth-width)/2,y:(pageHeight-height)/2,width,height});
+        canvas.width=1;canvas.height=1;
+        setPdfProgress(Math.round(((index+1)/sheets.length)*100));
+        await new Promise<void>(resolve=>window.setTimeout(resolve,0));
+      }
+      const bytes=await pdf.save({useObjectStreams:true});
+      const blob=new Blob([new Uint8Array(bytes).buffer as ArrayBuffer],{type:"application/pdf"});
+      const url=URL.createObjectURL(blob),link=document.createElement("a");
+      const safeName=`${student?.firstName||""}-${student?.lastName||""}-${stage}`.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9-]+/gi,"-").replace(/^-|-$/g,"");
+      link.href=url;link.download=`PTR-${safeName||studentId}.pdf`;document.body.appendChild(link);link.click();link.remove();
+      window.setTimeout(()=>URL.revokeObjectURL(url),30_000);
+    }catch(cause){
+      setError(cause instanceof Error?cause.message:"La création du PDF a échoué.");
+    }finally{setPdfProgress(0);}
+  };
   if(!allowed)return <main className="ptr-print-loading">Accès non autorisé à ce PTR.</main>;
   if(!student)return <main className="ptr-print-loading">{error||"Préparation du PTR imprimable…"}</main>;
   return <main className="ptr-print-page">
     <div className="ptr-print-toolbar">
       <a className="button secondary" href={`/ptr/${studentId}`}>Retour au PTR</a>
-      <div><b>Aperçu d’impression - modèle TC 26-0313</b><span>Dans les options d’impression, sélectionnez le format Lettre et l’orientation Paysage.</span></div>
-      <button className="button print-action" onClick={print}>Imprimer / Enregistrer en PDF</button>
+      <div><b>Aperçu PDF - modèle TC 26-0313</b><span>{error||"Le fichier sera créé directement, sans passer par l’impression de Safari."}</span></div>
+      <button className="button print-action" onClick={downloadPdf} disabled={pdfProgress>0}>{pdfProgress?`Création du PDF… ${pdfProgress}%`:"Télécharger le PDF"}</button>
     </div>
 
     <section className="ptr-cover-sheet">
