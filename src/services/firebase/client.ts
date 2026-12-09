@@ -1,6 +1,6 @@
 import { getApps, initializeApp } from "firebase/app";
 import { getFirestore, initializeFirestore } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
+import { browserSessionPersistence, getAuth, setPersistence } from "firebase/auth";
 export const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -34,3 +34,8 @@ export const db = existingApp
         : { experimentalAutoDetectLongPolling: true },
     );
 export const auth = getAuth(app);
+// Conserver l'authentification uniquement pendant la session du navigateur.
+// Fermer complètement Safari/Chrome exige ainsi une nouvelle connexion et le MFA.
+export const authPersistenceReady = typeof window === "undefined"
+  ? Promise.resolve()
+  : setPersistence(auth, browserSessionPersistence);
