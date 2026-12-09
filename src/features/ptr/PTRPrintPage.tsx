@@ -382,10 +382,11 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
   const print=()=>{
     if(printing)return;
     setPrinting(true);
-    window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>{
-      window.print();
-      window.setTimeout(()=>setPrinting(false),300);
-    }));
+    // Safari exige que l'ouverture de la boîte d'impression demeure dans le
+    // geste utilisateur. Un appel retardé par requestAnimationFrame fonctionne
+    // dans Chrome, mais peut rester en attente plusieurs minutes dans WebKit.
+    window.print();
+    window.setTimeout(()=>setPrinting(false),300);
   };
   if(!allowed)return <main className="ptr-print-loading">Accès non autorisé à ce PTR.</main>;
   if(!student)return <main className="ptr-print-loading">{error||"Préparation du PTR imprimable…"}</main>;
