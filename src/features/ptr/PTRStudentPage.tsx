@@ -2,6 +2,7 @@
 
 import { lessonProgress } from "./lessonProgress";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PinSignaturePad } from "@/components/ui/PinSignaturePad";
 import { subscribeStudent } from "@/features/students/firestore";
@@ -513,10 +514,10 @@ export function PTRStudentPage({ studentId }: { studentId: string }) {
       <PageHeader title={`${student.firstName} ${student.lastName}`} subtitle={checkoutMode ? `Évaluation après vol · ${student.program}` : `PTR · ${student.program} · ${student.programType}`} />
       <div className="ptr-print-launch">
         <span>Impression pour une demande :</span>
-        {student.programType.includes("Modul")&&<a className="button secondary" href={`/ptr/${studentId}/print?stage=LOISIR`} target="_blank" rel="noreferrer">PTR loisir</a>}
-        <a className="button secondary" href={`/ptr/${studentId}/print?stage=PPL`} target="_blank" rel="noreferrer">PTR PPL</a>
-        <a className="button secondary" href={`/ptr/${studentId}/print?stage=CPL`} target="_blank" rel="noreferrer">PTR CPL</a>
-        <a className="button secondary" href={`/ptr/${studentId}/print?stage=FULL`} target="_blank" rel="noreferrer">PTR complet</a>
+        {student.programType.includes("Modul")&&<Link className="button secondary" href={`/ptr/${studentId}/print?stage=LOISIR`} target="_blank" rel="opener">PTR loisir</Link>}
+        <Link className="button secondary" href={`/ptr/${studentId}/print?stage=PPL`} target="_blank" rel="opener">PTR PPL</Link>
+        <Link className="button secondary" href={`/ptr/${studentId}/print?stage=CPL`} target="_blank" rel="opener">PTR CPL</Link>
+        <Link className="button secondary" href={`/ptr/${studentId}/print?stage=FULL`} target="_blank" rel="opener">PTR complet</Link>
       </div>
       {error && <div className="notice error">{error}</div>}
       {message && <div className="notice">{message}</div>}

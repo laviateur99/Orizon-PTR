@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { subscribeStudent, subscribePreSoloChecklist, subscribeFlightTestRecommendation, subscribeDocuments } from "@/features/students/firestore";
 import type { FlightTestRecommendation, LicenseStage, PreSoloChecklist, Student, StudentDocument } from "@/features/students/types";
 import { PRE_SOLO_EXERCISES } from "@/features/students/preSoloExercises";
-import { subscribeTheorySessions } from "@/features/theory/firestore";
+import { subscribeTheorySessionsForStudent } from "@/features/theory/firestore";
 import { isPreparatoryTheorySession, theoryLicenseStage, type TheorySession } from "@/features/theory/types";
 import { subscribeActivityCorrections, subscribeAircraft, subscribeEvaluations, subscribeInstructors, subscribeLessons, subscribeReservations } from "./firestore";
 import type { AircraftOption, InstructorOption, PTRActivityCorrection, PTREvaluation, PTRLesson, PTRTimeSnapshot, ReservationOption } from "./types";
@@ -194,7 +194,7 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
       subscribeInstructors({next:setInstructors,error:fail}),
       subscribeAircraft({next:setAircraft,error:fail},profile?.role==="Étudiant"),
       subscribeManagedPrograms(setManagedPrograms,fail),
-      subscribeTheorySessions(values=>setTheory(values.filter(item=>item.studentIds.includes(studentId))),fail),
+      subscribeTheorySessionsForStudent(studentId,setTheory,fail),
       subscribePreSoloChecklist(studentId,setPreSolo,fail),
       subscribeFlightTestRecommendation(studentId,setRecommendation,fail,stage==="FULL"?"PPL":stage)
     ];
