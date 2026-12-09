@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "@/services/firebase/client";
-import { addOrgMember, subscribeOrgMembers, updateMemberLicense } from "./firestore";
+import { addOrgMember, deleteOrgMember, subscribeOrgMembers, updateMemberLicense } from "./firestore";
 import { runOrganizationMigration, type MigrationReport } from "./migration";
-import { LICENSE_CLASSES, LICENSE_TYPES, ORG_MRO_ID, type LicenseClass, type LicenseType, type OrgMember, type OrgRole } from "./types";
+import { LICENSE_CLASSES, LICENSE_TYPES, ORG_MRO_ID, ORG_SCHOOL_ID, type LicenseClass, type LicenseType, type OrgMember, type OrgRole } from "./types";
 
 type UserOption = { uid: string; name: string; email: string };
 
@@ -15,11 +15,23 @@ export function OrganizationsAdminPanel() {
   const [error, setError] = useState("");
   const [users, setUsers] = useState<UserOption[]>([]);
   const [omaMembers, setOmaMembers] = useState<OrgMember[]>([]);
+  const [schoolMembers, setSchoolMembers] = useState<OrgMember[]>([]);
   const [form, setForm] = useState({ userId: "", role: "technician" as OrgRole, licenseType: "ACA" as LicenseType, licenseNumber: "", licenseClass: "Maintenance" as LicenseClass });
   const [message, setMessage] = useState("");
 
   useEffect(() => onSnapshot(collection(db, "users"), snap => setUsers(snap.docs.map(item => ({ uid: item.id, name: String(item.data().name || ""), email: String(item.data().email || "") })).sort((a, b) => a.name.localeCompare(b.name))), caught => setError(caught.message)), []);
   useEffect(() => subscribeOrgMembers(ORG_MRO_ID, setOmaMembers, () => setOmaMembers([])), []);
+  useEffect(() => subscribeOrgMembers(ORG_SCHOOL_ID, setSchoolMembers, () => setSchoolMembers([])), []);
+  const activeUserIds = new Set(users.map(item => item.uid));
+  const orphanMembers = [...schoolMembers, ...omaMembers].filter(member => !activeUserIds.has(member.userId));
+
+  async function removeOrphan(member: OrgMember) {
+    if (!window.confirm(`Supprimer la fiche orpheline de ${member.displayName || member.userId} dans ${member.orgId}?`)) return;
+    setBusy(true); setError(""); setMessage("");
+    try { await deleteOrgMember(member.orgId, member.userId); setMessage(`Fiche orpheline de ${member.displayName || member.userId} supprimée.`); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : "Suppression impossible."); }
+    finally { setBusy(false); }
+  }
 
   async function migrate(dryRun: boolean) {
     if (!dryRun && !window.confirm("Exécuter la migration ? Elle écrit orgId sur les documents existants (aircraft, snags, reservations, notifications, instructorPins) et crée les organisations et fiches de membres. Faites d’abord une simulation.")) return;
@@ -48,6 +60,11 @@ export function OrganizationsAdminPanel() {
       <p>Migration ponctuelle vers le modèle école / OMA, puis gestion des membres de l’OMA. Toujours lancer la simulation d’abord.</p></header>
     {error && <div className="notice error">{error}</div>}
     {message && <div className="notice">{message}</div>}
+    {orphanMembers.length > 0 && <div className="notice warning">
+      <strong>Intégrité des membres — {orphanMembers.length} fiche(s) orpheline(s)</strong>
+      <p>Ces appartenances ne correspondent plus à aucun utilisateur actif.</p>
+      <div className="row-actions">{orphanMembers.map(member => <button className="button danger small" disabled={busy} key={`${member.orgId}-${member.userId}`} onClick={() => removeOrphan(member)}>Supprimer {member.displayName || member.userId} · {member.orgId}</button>)}</div>
+    </div>}
     <div className="form-actions" style={{ justifyContent: "flex-start" }}>
       <button className="button secondary" disabled={busy} onClick={() => migrate(true)}>{busy ? "Analyse…" : "Simuler la migration"}</button>
       <button className="button" disabled={busy} onClick={() => migrate(false)}>Exécuter la migration</button>

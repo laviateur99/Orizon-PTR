@@ -1,4 +1,4 @@
-import { arrayUnion, collection, doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch, type FirestoreError, type Unsubscribe } from "firebase/firestore";
+import { arrayUnion, collection, deleteDoc, doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch, type FirestoreError, type Unsubscribe } from "firebase/firestore";
 import { db } from "@/services/firebase/client";
 import { DEFAULT_ORGANIZATIONS, type LicenseClass, type LicenseType, type OrgMember, type OrgRole, type OrgType, type Organization } from "./types";
 
@@ -27,6 +27,10 @@ export function subscribeOrganizations(next: (items: Organization[]) => void, er
 
 export function subscribeOrgMembers(orgId: string, next: (items: OrgMember[]) => void, error: (e: FirestoreError) => void): Unsubscribe {
   return onSnapshot(collection(db, "organizations", orgId, "members"), snap => next(snap.docs.map(item => mapMember(orgId, item.id, item.data()))), error);
+}
+
+export async function deleteOrgMember(orgId: string, userId: string) {
+  await deleteDoc(doc(db, "organizations", orgId, "members", userId));
 }
 
 /** Crée (sans écraser) les deux organisations par défaut. Réservé à l'administrateur (règles). */
