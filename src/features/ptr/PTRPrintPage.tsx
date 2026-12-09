@@ -179,7 +179,7 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
   const[activityCorrections,setActivityCorrections]=useState<PTRActivityCorrection[]>([]);
   const[theory,setTheory]=useState<TheorySession[]>([]),[preSolo,setPreSolo]=useState<PreSoloChecklist|null>(null),[recommendation,setRecommendation]=useState<FlightTestRecommendation|null>(null);
   const[documents,setDocuments]=useState<StudentDocument[]>([]);
-  const[error,setError]=useState(""),[printing,setPrinting]=useState(false);
+  const[error,setError]=useState("");
   useEffect(()=>{
     if(!allowed)return;
     document.body.classList.add("ptr-print-mode");
@@ -374,30 +374,14 @@ export function PTRPrintPage({studentId,stage="FULL"}:{studentId:string;stage?:P
     const pic=role==="PIC"?fullName(student):(instructor?.name||"");
     return <tr className={className} key={key}><td>{item.date}</td><td>{isSimulator?simulatorType:plane?.type||""}</td><td>{isSimulator?simulatorId:plane?.registration||""}</td><td>{pic}</td><td>{!isSimulator&&role==="Double"?hours(day):""}</td><td>{!isSimulator&&role==="PIC"?hours(day):""}</td><td>{!isSimulator&&role==="Double"?hours(night):""}</td><td>{!isSimulator&&role==="PIC"?hours(night):""}</td><td>{isSimulator?"":hours(instrument)}</td><td>{hours(ftd)}</td><td>{!isSimulator&&role==="Double"?hours(xcDay):""}</td><td>{!isSimulator&&role==="PIC"?hours(xcDay):""}</td><td>{!isSimulator&&role==="Double"?hours(xcNight):""}</td><td>{!isSimulator&&role==="PIC"?hours(xcNight):""}</td><td>{item.routeFrom||""}</td><td>{item.routeTo||""}</td></tr>;
   };
-  useEffect(()=>{
-    const done=()=>setPrinting(false);
-    window.addEventListener("afterprint",done);
-    return()=>window.removeEventListener("afterprint",done);
-  },[]);
-  const print=()=>{
-    if(printing)return;
-    setPrinting(true);
-    // Safari exige que l'ouverture de la boîte d'impression demeure dans le
-    // geste utilisateur. Un appel retardé par requestAnimationFrame fonctionne
-    // dans Chrome, mais peut rester en attente plusieurs minutes dans WebKit.
-    window.print();
-    window.setTimeout(()=>setPrinting(false),300);
-  };
+  const print=()=>window.print();
   if(!allowed)return <main className="ptr-print-loading">Accès non autorisé à ce PTR.</main>;
   if(!student)return <main className="ptr-print-loading">{error||"Préparation du PTR imprimable…"}</main>;
   return <main className="ptr-print-page">
     <div className="ptr-print-toolbar">
       <a className="button secondary" href={`/ptr/${studentId}`}>Retour au PTR</a>
       <div><b>Aperçu d’impression - modèle TC 26-0313</b><span>Dans les options d’impression, sélectionnez le format Lettre et l’orientation Paysage.</span></div>
-      <button className={`button print-action${printing?" printing":""}`} onClick={print} disabled={printing} aria-busy={printing}>
-        {printing&&<span className="print-action-spinner" aria-hidden="true"/>}
-        {printing?"Préparation de l’impression…":"Imprimer / Enregistrer en PDF"}
-      </button>
+      <button className="button print-action" onClick={print}>Imprimer / Enregistrer en PDF</button>
     </div>
 
     <section className="ptr-cover-sheet">
