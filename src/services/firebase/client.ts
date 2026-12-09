@@ -16,9 +16,21 @@ if (appEnvironment === "test" && !/(test|staging|sandbox|demo)/i.test(projectId)
 }
 const existingApp = getApps()[0];
 export const app = existingApp ?? initializeApp(firebaseConfig);
+// Safari peut attendre plusieurs secondes avant que la détection automatique de
+// transport Firestore conclue que les flux réseau ne sont pas utilisables. En
+// utilisant immédiatement le long polling dans Safari, les changements de page
+// ne restent plus suspendus pendant cette détection. Chrome conserve le mode
+// automatique existant.
+const isSafari =
+  typeof navigator !== "undefined" &&
+  /Safari/i.test(navigator.userAgent) &&
+  !/(Chrome|Chromium|CriOS|Edg|OPR|Android)/i.test(navigator.userAgent);
 export const db = existingApp
     ? getFirestore(app)
-    : initializeFirestore(app, {
-      experimentalAutoDetectLongPolling: true,
-    });
+    : initializeFirestore(
+      app,
+      isSafari
+        ? { experimentalForceLongPolling: true }
+        : { experimentalAutoDetectLongPolling: true },
+    );
 export const auth = getAuth(app);
