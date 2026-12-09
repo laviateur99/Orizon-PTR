@@ -8,6 +8,7 @@ import {
   subscribeResources
 } from "@/features/scheduler/firestore";
 import type { SchedulerResource } from "@/features/scheduler/types";
+import { ensureInstructorProfilesFromEmployees } from "@/features/instructors/firestore";
 
 const DEFAULT_GROUPS = [
   "Avions — Cessna 152",
@@ -39,6 +40,7 @@ export function ResourceOrderPanel() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    void ensureInstructorProfilesFromEmployees().catch(value=>setError(value instanceof Error?value.message:"Impossible de relier les fiches instructeur."));
     const offResources = subscribeResources({
       next: setResources,
       error: value => setError(value.message)

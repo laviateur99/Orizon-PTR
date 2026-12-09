@@ -32,6 +32,28 @@ function mapInstructor(id:string, data:DocumentData):Instructor {
 export function subscribeInstructors(h:LiveHandlers<Instructor>):Unsubscribe {
   return onSnapshot(collection(db,"instructors"), snap => h.next(snap.docs.map(x=>mapInstructor(x.id,x.data()))), h.error);
 }
+export async function ensureInstructorProfilesFromEmployees(){
+  const[instructorSnap,trainingSnap]=await Promise.all([
+    getDocs(collection(db,"instructors")),
+    getDocs(collection(db,"employeeTraining"))
+  ]);
+  const known=new Set(instructorSnap.docs.map(item=>item.id));
+  const missing=new Map<string,{name:string}>();
+  trainingSnap.docs.forEach(item=>{
+    const data=item.data(),role=text(data.employeeRole).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    const employeeId=text(data.employeeId),name=text(data.employeeName).trim();
+    if(data.archived===true||!role.includes("instructeur")||!employeeId||!name||known.has(employeeId))return;
+    missing.set(employeeId,{name});
+  });
+  if(!missing.size)return 0;
+  if(missing.size>450)throw new Error("Trop de fiches instructeur à relier en une seule opération.");
+  const batch=writeBatch(db);
+  missing.forEach(({name},id)=>{const parts=name.split(/\s+/).filter(Boolean);batch.set(doc(db,"instructors",id),{
+    firstName:parts.shift()||"Instructeur",lastName:parts.join(" "),name,email:"",phone:"",classLevel:"Classe 4",classHistory:[],status:"Actif",active:true,employeeNumber:"",licenseNumber:"",hiredDate:"",birthDate:"",notes:"Fiche liée automatiquement depuis Employés.",createdAt:serverTimestamp(),updatedAt:serverTimestamp()
+  },{merge:true})});
+  await batch.commit();
+  return missing.size;
+}
 export function subscribeInstructor(id:string,next:(value:Instructor|null)=>void,error:(error:FirestoreError)=>void):Unsubscribe {
   return onSnapshot(doc(db,"instructors",id),snap=>next(snap.exists()?mapInstructor(snap.id,snap.data()):null),error);
 }
