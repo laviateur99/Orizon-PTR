@@ -3,6 +3,7 @@ export type TrainingCohort={
  id:string;
  name:string;
  programId:string;
+ theoryCohortId?:string;
  startDate:string;
  endDate?:string;
  status:TrainingCohortStatus;
