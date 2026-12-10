@@ -18,7 +18,10 @@ export function AuthProvider({children}:{children:React.ReactNode}){
  useEffect(()=>{
   let offProfile:Unsubscribe|undefined;
   let offAuth:Unsubscribe|undefined;
-  void authPersistenceReady.then(()=>{offAuth=onAuthStateChanged(auth,async current=>{
+  // Safari peut refuser ponctuellement l'accès à son stockage de session après
+  // un déploiement ou une sortie de veille. L'authentification doit tout de
+  // même démarrer; sinon l'application reste indéfiniment sur « Chargement ».
+  void authPersistenceReady.catch(()=>undefined).then(()=>{offAuth=onAuthStateChanged(auth,async current=>{
    offProfile?.();offProfile=undefined;setLoading(true);setUser(current);applyOrgContext(null);setProfile(null);
    if(!current){setLoading(false);return;}
    const ref=doc(db,"users",current.uid);
