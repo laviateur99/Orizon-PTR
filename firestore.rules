@@ -19,6 +19,8 @@ service cloud.firestore {
     function orgStamp() { return admin() && !resource.data.keys().hasAny(['orgId']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['orgId']); }
     function trainingStaff() { return active() && profile().data.role in ['Administrateur','Chef instructeur','Instructeur']; }
     function feedbackManager() { return active() && profile().data.role in ['Administrateur','Chef instructeur','Instructeur']; }
+    function examAccess() { return active() && profile().data.role in ['Administrateur','Chef instructeur','Instructeur']; }
+    function examManager() { return active() && profile().data.role in ['Administrateur','Chef instructeur']; }
     function scheduleAccess() { return has('schedule') || (active() && profile().data.role == 'Chef instructeur'); }
     function maintenanceReservation(data) {
       return data.keys().hasAny(['maintenanceWorkOrderId'])
@@ -427,6 +429,24 @@ service cloud.firestore {
     }
     match /theoryScheduleImports/{id} {
       allow read, create: if ptrCorrectionManager();
+      allow update, delete: if false;
+    }
+
+    match /examSections/{id} {
+      allow read: if examAccess();
+      allow create, update: if examManager();
+      allow delete: if false;
+    }
+    match /examQuestions/{id} {
+      allow read: if examAccess();
+      allow create, update: if examManager();
+      allow delete: if false;
+    }
+    match /examImportHistory/{id} {
+      allow read: if examManager();
+      allow create: if examManager()
+        && request.resource.data.actor.uid == request.auth.uid
+        && request.resource.data.source == 'speedexam';
       allow update, delete: if false;
     }
 

@@ -618,3 +618,6 @@ textarea{min-height:90px}.icon-button{border:0;background:#eef3f8;width:36px;hei
 
 /* Espace entre le logo d’en-tête et les actions PTR. */
 .ptr-print-launch{margin:4px 0 14px}
+
+/* Examens */
+.exam-tabs{margin-bottom:16px}.exam-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}.exam-kpis article strong{display:block;color:#0b2f5b;font-size:30px}.exam-kpis article span{color:var(--muted)}.exam-filters{display:grid;grid-template-columns:minmax(260px,1fr) 240px;gap:10px;margin:14px 0}.exam-source-id{display:block;color:var(--muted);margin-top:4px}.exam-import-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}.exam-import-fields label{display:grid;gap:7px;font-weight:800}.exam-preview{display:grid;gap:8px;margin:14px 0}.exam-preview article{border:1px solid var(--border);border-radius:12px;padding:11px;background:#f8fbff}.exam-preview strong,.exam-preview span{display:block}.exam-preview span{color:var(--muted);font-size:12px;margin-top:5px}.exam-next{text-align:center;padding:44px 24px}.exam-next p{max-width:680px;margin:8px auto;color:var(--muted)}@media(max-width:800px){.exam-kpis{grid-template-columns:1fr 1fr}.exam-filters,.exam-import-fields{grid-template-columns:1fr}}

@@ -1,0 +1,14 @@
+import {strFromU8,unzipSync} from "fflate";
+import type{ParsedSpeedExamQuestion}from"./types";
+
+const cleanHtml=(value:string)=>value.replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]*>/g,"").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/\n{3,}/g,"\n\n").trim();
+const num=(value:string)=>Number.isFinite(Number(value))?Number(value):0;
+const cellValue=(cell:Element,shared:string[])=>{const type=cell.getAttribute("t"),value=cell.querySelector("v")?.textContent||"";if(type==="s")return shared[Number(value)]||"";if(type==="inlineStr")return cell.querySelector("is t")?.textContent||"";return value;};
+const rowsFromSheet=(xml:string,shared:string[])=>Array.from(new DOMParser().parseFromString(xml,"application/xml").querySelectorAll("sheetData row")).map(row=>{const values:string[]=[];row.querySelectorAll("c").forEach(cell=>{const ref=cell.getAttribute("r")||"A1",letters=ref.match(/[A-Z]+/)?.[0]||"A";let index=0;for(const letter of letters)index=index*26+letter.charCodeAt(0)-64;values[index-1]=cellValue(cell,shared);});return values;});
+export async function parseSpeedExamQuestions(file:File):Promise<ParsedSpeedExamQuestion[]>{
+ const zip=unzipSync(new Uint8Array(await file.arrayBuffer())),sharedXml=zip["xl/sharedStrings.xml"],shared=sharedXml?Array.from(new DOMParser().parseFromString(strFromU8(sharedXml),"application/xml").querySelectorAll("si")).map(item=>Array.from(item.querySelectorAll("t")).map(node=>node.textContent||"").join("")):[];
+ const sheet=zip["xl/worksheets/sheet1.xml"];if(!sheet)throw new Error("Le classeur ne contient pas la feuille Questions attendue.");
+ const rows=rowsFromSheet(strFromU8(sheet),shared);if(rows.length<2)throw new Error("Le fichier ne contient aucune question.");const headers=rows[0].map(value=>value.trim().toLowerCase()),at=(row:string[],name:string)=>row[headers.indexOf(name)]||"";
+ if(!headers.includes("qid")||!headers.includes("question")||!headers.includes("correctanswer"))throw new Error("Ce fichier ne correspond pas au format d’export Questions de SpeedExam.");
+ return rows.slice(1).filter(row=>at(row,"qid")&&at(row,"question")).map(row=>{const answerCount=Math.min(20,Math.max(0,num(at(row,"noofanswers")))),answers=Array.from({length:answerCount},(_,index)=>({id:String(index+1),text:cleanHtml(at(row,`answer${index+1}`))})).filter(answer=>answer.text),correct=at(row,"correctanswer").split(/[,;|]/).map(value=>value.trim()).filter(Boolean);return{source:"speedexam" as const,sourceId:at(row,"qid"),type:at(row,"questiontype")||"Multiple Choice",prompt:cleanHtml(at(row,"question")),answers,correctAnswerIds:correct,explanation:cleanHtml(at(row,"explanation")),marks:num(at(row,"marks"))||1,negativeMarksPercent:num(at(row,"negativemarks(%)")),difficulty:num(at(row,"difficultylevel")),tags:at(row,"tags").split(/[,;|]/).map(value=>value.trim()).filter(Boolean)};});
+}
