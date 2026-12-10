@@ -26,6 +26,17 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_APP_VERSION: `${appVersion} · ${buildStamp}`
   },
+  // Les pages HTML ne doivent pas survivre à un nouveau déploiement dans le
+  // cache de Safari : elles pourraient alors référencer des fichiers CSS/JS de
+  // l'ancienne version et afficher Flight Director sans mise en page. Les
+  // ressources versionnées de Next et les fichiers publics conservent leur
+  // cache normal.
+  async headers() {
+    return [{
+      source: "/:path((?!_next/static|_next/image|branding|forms|favicon.ico).*)",
+      headers: [{ key: "Cache-Control", value: "no-store, no-cache, must-revalidate, max-age=0" }]
+    }];
+  },
   outputFileTracingIncludes: {
     "/api/tuition-tax-forms/pdf/**": ["./public/forms/**"]
   }
